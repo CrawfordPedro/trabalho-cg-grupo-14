@@ -109,6 +109,7 @@ function movementControls(key, value) {
 function moveAnimate(delta) {
     raycaster.ray.origin.copy(controls.object.position);
     const isIntersectingGround = raycaster.intersectObjects(ground).length > 0;
+    const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
     if (moveForward) {
         controls.moveForward(speed * delta);
@@ -128,6 +129,10 @@ function moveAnimate(delta) {
         camera.position.y += speed * delta;
     }
     else if (moveDown && !isIntersectingGround) {
+        camera.position.y -= speed * delta;
+    }
+//gravity code
+    if(!isIntersectingGround) {
         camera.position.y -= speed * delta;
     }
 }
