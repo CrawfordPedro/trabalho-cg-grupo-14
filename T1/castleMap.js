@@ -120,12 +120,12 @@ scene.add(sideStructure);
 //
 //end side structures
 
-//create front structure
+//create front structure above door
 //
-// var frontStructureGeometry = new THREE.BoxGeometry(80, 50, 35);
-// var frontStructure = new THREE.Mesh(frontStructureGeometry, castleMaterial);
-// frontStructure.position.set(0.0, frontStructureGeometry.parameters.height / 2, -105);
-// scene.add(frontStructure);
+var frontStructureGeometry = new THREE.BoxGeometry(20,  wallGeometry.parameters.height - 20, 25);
+var frontStructure = new THREE.Mesh(frontStructureGeometry, castleMaterial2);
+frontStructure.position.set(0,(wallGeometry.parameters.height - 20)/2 + 20,-100);
+scene.add(frontStructure);
 //
 //end front structure
 
@@ -173,7 +173,7 @@ scene.add(entranceStructure);
 
 // Doors
 
-const doorHeight = 15;
+const doorHeight = 20;
 const doorWidth = 10;
 const doorDepth = 2;
 
@@ -261,7 +261,7 @@ closeDoors();
 var exitStructureGeometry = new THREE.BoxGeometry(40, 50, 10);
 var exitStructure = new THREE.Mesh(exitStructureGeometry, castleMaterial);
 exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2, -82.5);
-scene.add(exitStructure);
+//scene.add(exitStructure);
 //
 //end exit structure
 
