@@ -234,24 +234,54 @@ rightDoor.position.set(
 rightHinge.add(rightDoor);
 scene.add(rightHinge);
 
+const doorDetectionDistance = 30;
+let doorTarget = 0;
 
-let doorOpen = false;
+function checkDoorDistance() {
+
+    const doorPosition = new THREE.Vector3();
+
+    // Get the door's position in world coordinates
+    leftHinge.getWorldPosition(doorPosition);
+
+    // Calculate distance between camera and door
+    const distance = camera.position.distanceTo(doorPosition);
+
+    if (distance < doorDetectionDistance) {
+        openDoors();
+    } else {
+        closeDoors();
+    }
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    checkDoorDistance();
+    animateDoors();
+
+    renderer.render(scene, camera);
+}
+
+animate();
+
 
 function openDoors() {
-    doorOpen = true;
-
-    leftHinge.rotation.y = Math.PI / 2;
-    rightHinge.rotation.y = -Math.PI / 2;
+    doorTarget = Math.PI / 2;
 }
 
 function closeDoors() {
-    doorOpen = false;
-
-    leftHinge.rotation.y = 0;
-    rightHinge.rotation.y = 0;
+    doorTarget = 0;
 }
-openDoors();
-closeDoors();
+
+function animateDoors() {
+
+    leftHinge.rotation.y +=
+        (-doorTarget - leftHinge.rotation.y) * 0.1;
+
+    rightHinge.rotation.y +=
+        (doorTarget - rightHinge.rotation.y) * 0.1;
+}
 
 //
 //end entrance structures
