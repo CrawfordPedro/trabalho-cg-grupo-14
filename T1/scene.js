@@ -12,10 +12,6 @@ material = setDefaultMaterial(); // create a basic material
 light = initDefaultBasicLight(scene); // Create a basic light to illuminate the scene
 var renderer = initRenderer("rgb(70, 150, 240)");
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(-5, 2, -5);
-camera.lookAt(new THREE.Vector3(0, 2, 0));
-
 const loader = new THREE.TextureLoader();
 const groundTexture = loader.load('../assets/textures/wood.png');
 groundTexture.colorSpace = THREE.SRGBColorSpace;
@@ -40,9 +36,6 @@ createGun(gun, material); // Call the function to create the gun
 // Listen window size changes
 window.addEventListener( 'resize', function(){onWindowResize(camera, renderer)}, false );
 
-// Show axes (parameter is size of each axis)
-let axesHelper = new THREE.AxesHelper( 12 );
-scene.add( axesHelper );
 
 const planeGeometry = new THREE.PlaneGeometry(50, 50, 5);
 const planeMaterial = new THREE.MeshLambertMaterial({
@@ -109,7 +102,7 @@ function movementControls(key, value) {
 function moveAnimate(delta) {
     raycaster.ray.origin.copy(controls.object.position);
     const isIntersectingGround = raycaster.intersectObjects(ground).length > 0;
-    const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
+    //const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
     if (moveForward) {
         controls.moveForward(speed * delta);
@@ -140,12 +133,17 @@ const clock = new THREE.Timer();
 render();
 function render()
 {
-  clock.update();
+    clock.update();
 
-  if (controls.isLocked) {
-    moveAnimate(clock.getDelta());
-  }
+    const delta = clock.getDelta();
 
-  requestAnimationFrame(render);
-  renderer.render(scene, camera); // Render scene
+    if (controls.isLocked) {
+        moveAnimate(delta);
+    }
+
+    updateBullets(delta);
+
+    requestAnimationFrame(render);
+
+    renderer.render(scene, camera);
 }
