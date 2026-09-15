@@ -80,12 +80,13 @@ scene.add(tower);
 // create walls
 //
 var wallGeometry = new THREE.BoxGeometry(200, 60, 15);
-var wall = null;
+var rightWallGeometry = new THREE.BoxGeometry(100, 60, 15);
+var rightWallGeometry2 = new THREE.BoxGeometry(50, 60, 10);
+var rightWallGeometry3 = new THREE.BoxGeometry(25, 60, 10);
 
 let backWall = new THREE.Mesh(wallGeometry, castleMaterial2);
 backWall.position.set(0.0, wallGeometry.parameters.height / 2, 100.0);
 scene.add(backWall);
-
 
 let frontWallGeometry = new THREE.BoxGeometry(80, 60, 25);
 let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
@@ -95,17 +96,27 @@ let frontWallRight = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallRight.position.set(50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallRight);
 
-let rightWall = new THREE.Mesh(wallGeometry, castleMaterial2);
+let leftWalls = new THREE.Mesh(wallGeometry, castleMaterial2);
+leftWalls.rotation.y = Math.PI / 2;
+leftWalls.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
+// let bbWall = new THREE.Box3().setFromObject(leftWalls);
+// let bbHelper1 = createBBHelper(bbWall, 'white')
+scene.add(leftWalls);
+
+let rightWall = new THREE.Mesh(rightWallGeometry, castleMaterial2);
 rightWall.rotation.y = Math.PI / 2;
-rightWall.position.set(100.0, wallGeometry.parameters.height / 2, 0.0);
+rightWall.position.set(100.0, wallGeometry.parameters.height / 2, 50.0);
 scene.add(rightWall);
 
-let leftWall = new THREE.Mesh(wallGeometry, castleMaterial2);
-leftWall.rotation.y = Math.PI / 2;
-leftWall.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
-// let bbWall = new THREE.Box3().setFromObject(leftWall);
-// let bbHelper1 = createBBHelper(bbWall, 'white')
-scene.add(leftWall);
+let rightWall2 = new THREE.Mesh(rightWallGeometry2, castleMaterial2);
+rightWall2.rotation.y = Math.PI / 2;
+rightWall2.position.set(110.0, wallGeometry.parameters.height / 2, -40.0);
+scene.add(rightWall2);
+
+let rightWall3 = new THREE.Mesh(rightWallGeometry3, castleMaterial2);
+rightWall3.rotation.y = Math.PI / 2;
+rightWall3.position.set(100.0, wallGeometry.parameters.height / 2, -65.0);
+scene.add(rightWall3);
 
 // function createBBHelper(bb, color) {
 //     // Create a bounding box helper
@@ -325,7 +336,7 @@ createStair(40, 40, 40, 0, 67.5, 6);
 
 //create grounds
 //
-var castleGroundGeometry = new THREE.PlaneGeometry(200, 200);
+var castleGroundGeometry = new THREE.PlaneGeometry(210, 200);
 var castleGroundMaterial = setDefaultMaterial("green");
 var castleGround = new THREE.Mesh(castleGroundGeometry, castleGroundMaterial);
 castleGround.position.set(0.0, 0.2, 0.0);
