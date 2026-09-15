@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../build/jsm/controls/OrbitControls.js';
-import {PointerLockControls} from '../build/jsm/controls/PointerLockControls.js';
+import { PointerLockControls } from '../build/jsm/controls/PointerLockControls.js';
 import {
     initRenderer,
     initCamera,
@@ -29,18 +29,18 @@ const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, 
 
 let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
 function createGun(gun, material) {
-gun = new THREE.Mesh(gun, material); // Create the gun mesh
-gun.position.set(0, -0.75, -1.5); // Set the position of the gun
-gun.scale.set(0.5, 0.5, 0.5); // Set the scale of the gun
-gun.rotation.x = -Math.PI / 2; // Rotate the gun to face forward
-camera.add(gun); // Add the gun to the camera so it moves with it
-scene.add(camera); // Add the camera (with the gun) to the scene
+    gun = new THREE.Mesh(gun, material); // Create the gun mesh
+    gun.position.set(0, -0.75, -1.5); // Set the position of the gun
+    gun.scale.set(0.5, 0.5, 0.5); // Set the scale of the gun
+    gun.rotation.x = -Math.PI / 2; // Rotate the gun to face forward
+    camera.add(gun); // Add the gun to the camera so it moves with it
+    scene.add(camera); // Add the camera (with the gun) to the scene
 }
 
 createGun(gun, material); // Call the function to create the gun
 
 // Listen window size changes
-window.addEventListener( 'resize', function(){onWindowResize(camera, renderer)}, false );
+window.addEventListener('resize', function () { onWindowResize(camera, renderer) }, false);
 // Show text information onscreen
 
 
@@ -103,7 +103,16 @@ scene.add(rightWall);
 let leftWall = new THREE.Mesh(wallGeometry, castleMaterial2);
 leftWall.rotation.y = Math.PI / 2;
 leftWall.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
+// let bbWall = new THREE.Box3().setFromObject(leftWall);
+// let bbHelper1 = createBBHelper(bbWall, 'white')
 scene.add(leftWall);
+
+// function createBBHelper(bb, color) {
+//     // Create a bounding box helper
+//     let helper = new THREE.Box3Helper(bb, color);
+//     scene.add(helper);
+//     return helper;
+// }
 //
 //end walls
 
@@ -416,9 +425,9 @@ function moveAnimate(delta) {
     else if (moveDown) {
         camera.position.y -= speed * delta;
     }
-//gravity code
-   // if(!isIntersectingGround) {
-   //     camera.position.y -= speed * delta;
+    //gravity code
+    // if(!isIntersectingGround) {
+    //     camera.position.y -= speed * delta;
     //}
 }
 
@@ -428,8 +437,7 @@ const clock = new THREE.Timer();
 
 render();
 
-function render()
-{
+function render() {
     clock.update();
 
     if (controls.isLocked) {
