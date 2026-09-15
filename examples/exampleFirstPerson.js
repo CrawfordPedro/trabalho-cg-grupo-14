@@ -40,8 +40,6 @@ whiteWallTexture2.colorSpace = THREE.SRGBColorSpace;
 whiteWallTexture2.wrapS = THREE.MirroredRepeatWrapping;
 whiteWallTexture2.repeat.set(5, 1);
 
-const brickWallTexture = loader.load('../assets/textures/stonewall.jpg');
-
 // End loading textures
 
 const planeGeometry = new THREE.PlaneGeometry(50, 50, 5);
@@ -135,23 +133,6 @@ let moveDown = false;
 
 window.addEventListener('keydown', (event) => movementControls(event.keyCode, true));
 window.addEventListener('keyup', (event) => movementControls(event.keyCode, false));
-
-
-
-function getWallSlideDirection(normal, facingDirection) {
-    const horizontalFacing = facingDirection.clone().setY(0).normalize();
-    const wallTangent = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), normal).normalize();
-
-    if (wallTangent.lengthSq() === 0) {
-        return new THREE.Vector3();
-    }
-
-    if (wallTangent.dot(horizontalFacing) < 0) {
-        wallTangent.multiplyScalar(-1);
-    }
-
-    return wallTangent;
-}
 
 function movementControls(key, value) {
     switch (key) {
