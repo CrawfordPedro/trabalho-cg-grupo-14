@@ -19,9 +19,6 @@ groundTexture.wrapS = THREE.MirroredRepeatWrapping;
 groundTexture.wrapT = THREE.RepeatWrapping;
 groundTexture.repeat.set(8, 8);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(-5, 2, -5);
-camera.lookAt(new THREE.Vector3(0, 2, 0));
 const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
 
 let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
@@ -128,20 +125,25 @@ function moveAnimate(delta) {
         camera.position.y -= speed * delta;
     }
 //gravity code
-   // if(!isIntersectingGround) {
-   //     camera.position.y -= speed * delta;
-    //}
+    if(!isIntersectingGround) {
+        camera.position.y -= speed * delta;
+    }
 }
 const clock = new THREE.Timer();
 render();
 function render()
 {
-  clock.update();
+    clock.update();
 
-  if (controls.isLocked) {
-    moveAnimate(clock.getDelta());
-  }
+    const delta = clock.getDelta();
 
-  requestAnimationFrame(render);
-  renderer.render(scene, camera); // Render scene
+    if (controls.isLocked) {
+        moveAnimate(delta);
+    }
+
+    updateBullets(delta);
+
+    requestAnimationFrame(render);
+
+    renderer.render(scene, camera);
 }
