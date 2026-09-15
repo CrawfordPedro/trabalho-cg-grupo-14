@@ -53,12 +53,12 @@ let plane = createGroundPlaneXZ(300, 600)
 scene.add(plane);
 
 //castle materials
-var castleMaterial = new THREE.MeshBasicMaterial({ color: 0x484D50 });
-var castleMaterial2 = new THREE.MeshBasicMaterial({ color: 0x808080 });
+var castleMaterial = setDefaultMaterial("gray");
+var castleMaterial2 = setDefaultMaterial("lightgray");
 
 // create towers
 //
-var towerGeometry = new THREE.CylinderGeometry(25, 25, 50, 32);
+var towerGeometry = new THREE.CylinderGeometry(25, 25, 90, 32);
 var tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(100.0, towerGeometry.parameters.height / 2, 100.0);
 scene.add(tower);
@@ -79,7 +79,7 @@ scene.add(tower);
 
 // create walls
 //
-var wallGeometry = new THREE.BoxGeometry(200, 30, 25);
+var wallGeometry = new THREE.BoxGeometry(200, 60, 15);
 var wall = null;
 
 let backWall = new THREE.Mesh(wallGeometry, castleMaterial2);
@@ -87,7 +87,7 @@ backWall.position.set(0.0, wallGeometry.parameters.height / 2, 100.0);
 scene.add(backWall);
 
 
-let frontWallGeometry = new THREE.BoxGeometry(80, 30, 25);
+let frontWallGeometry = new THREE.BoxGeometry(80, 60, 25);
 let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallLeft.position.set(-50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallLeft);
@@ -109,7 +109,7 @@ scene.add(leftWall);
 
 //create side structures
 //
-var sideStructureGeometry = new THREE.BoxGeometry(40, 50, 40);
+var sideStructureGeometry = new THREE.BoxGeometry(39.5, 90, 40);
 var sideStructure = new THREE.Mesh(sideStructureGeometry, castleMaterial);
 sideStructure.position.set(107.5, sideStructureGeometry.parameters.height / 2, 0.0);
 scene.add(sideStructure);
@@ -126,9 +126,9 @@ scene.add(sideStructure);
 
 //create front structure above door
 //
-var frontStructureGeometry = new THREE.BoxGeometry(20,  wallGeometry.parameters.height - 20, 25);
+var frontStructureGeometry = new THREE.BoxGeometry(20, wallGeometry.parameters.height - 20, 25);
 var frontStructure = new THREE.Mesh(frontStructureGeometry, castleMaterial2);
-frontStructure.position.set(0,(wallGeometry.parameters.height - 20)/2 + 20,-100);
+frontStructure.position.set(0, (wallGeometry.parameters.height - 20) / 2 + 20, -100);
 scene.add(frontStructure);
 //
 //end front structure
@@ -183,9 +183,7 @@ const doorDepth = 2;
 
 var doorGeometry = new THREE.BoxGeometry(doorWidth, doorHeight, doorDepth);
 
-const doorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8B4513
-});
+const doorMaterial = setDefaultMaterial("brown");
 
 // Left door
 const leftHinge = new THREE.Group();
@@ -206,11 +204,11 @@ const leftDoor = new THREE.Mesh(
 leftDoor.position.set(
     -doorWidth / 2,
     0,
-    - doorDepth / 2 
+    - doorDepth / 2
 );
 
 leftHinge.add(leftDoor);
- scene.add(leftHinge);
+scene.add(leftHinge);
 
 // Right door
 const rightDoorGeometry = doorGeometry;
@@ -226,7 +224,7 @@ rightHinge.position.set(
     doorPositionX - doorWidth,
     doorHeight / 2,
     doorPositionY
-    
+
 );
 
 rightDoor.position.set(
@@ -292,55 +290,49 @@ function animateDoors() {
 
 //create exit structure
 //
-var exitStructureGeometry = new THREE.BoxGeometry(40, 50, 10);
+var exitStructureGeometry = new THREE.BoxGeometry(40, 90, 10);
 var exitStructure = new THREE.Mesh(exitStructureGeometry, castleMaterial);
 exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2, -82.5);
-//scene.add(exitStructure);
+// scene.add(exitStructure);
 //
 //end exit structure
 
 //create stair steps
 //
-var stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 10);
-var stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2 + 30, 82.5);
-scene.add(stairsStep);
+function createStair(width, height, depth, positionY, positionZ, stepsQuantity) {
 
-stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 20);
-stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2 + 20, 77.5);
-scene.add(stairsStep);
+    var stairStepGeometry, stairsStep;
+    for (var i = 1; i <= stepsQuantity; i++) {
+        stairStepGeometry = new THREE.BoxGeometry(width, height / stepsQuantity, depth / stepsQuantity * (stepsQuantity - i + 1));
+        stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
+        stairsStep.position.set(0.0, (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ + (depth / stepsQuantity * (i - 1) / 2));
+        scene.add(stairsStep);
+    }
+}
 
-stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 30);
-stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2 + 10, 72.5);
-scene.add(stairsStep);
-
-stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 40);
-stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2, 67.5);
-scene.add(stairsStep);
+createStair(40, 40, 40, 0, 67.5, 6);
 //
 //end stair steps
 
 //create grounds
 //
-var castleGroundGeometry = new THREE.BoxGeometry(200, 0, 200);
-var castleGroundMaterial = new THREE.MeshBasicMaterial({ color: 0x00A86B });
+var castleGroundGeometry = new THREE.PlaneGeometry(200, 200);
+var castleGroundMaterial = setDefaultMaterial("green");
 var castleGround = new THREE.Mesh(castleGroundGeometry, castleGroundMaterial);
-castleGround.position.set(0.0, 0.0, 0.0);
+castleGround.position.set(0.0, 0.2, 0.0);
+castleGround.rotation.x = -Math.PI / 2;
 scene.add(castleGround);
 
-var externalGroundGeometry = new THREE.BoxGeometry(30, 0, 100);
-var externalGroundMaterial = new THREE.MeshBasicMaterial({ color: 0x8B4513 });
+var externalGroundGeometry = new THREE.PlaneGeometry(30, 135);
+var externalGroundMaterial = setDefaultMaterial("brown");
 var externalGround = new THREE.Mesh(externalGroundGeometry, externalGroundMaterial);
-externalGround.position.set(0.0, 0.0, -122.5 - externalGroundGeometry.parameters.depth / 2);
+externalGround.position.set(0.0, 0.2, -100 - externalGroundGeometry.parameters.height / 2);
+externalGround.rotation.x = -Math.PI / 2;
 scene.add(externalGround);
 
 var externalGroundGeometry2 = new THREE.CircleGeometry(35, 8);
-var externalGroundMaterial2 = new THREE.MeshBasicMaterial({ color: 0x8B4513 });
-var externalGround2 = new THREE.Mesh(externalGroundGeometry2, externalGroundMaterial2);
-externalGround2.position.set(0.0, 0.0, -197.5 - externalGroundGeometry.parameters.depth / 2);
+var externalGround2 = new THREE.Mesh(externalGroundGeometry2, externalGroundMaterial);
+externalGround2.position.set(0.0, 0.2, -197.5 - externalGroundGeometry.parameters.height / 2);
 externalGround2.rotation.x = -Math.PI / 2;
 externalGround2.rotation.z = Math.PI / 8;
 scene.add(externalGround2);
