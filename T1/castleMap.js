@@ -295,25 +295,18 @@ exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2, -82
 
 //create stair steps
 //
-var stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 10);
-var stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2 + 30, 82.5);
-scene.add(stairsStep);
+function createStair(width, height, depth, positionY, positionZ, stepsQuantity) {
 
-stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 20);
-stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2 + 20, 77.5);
-scene.add(stairsStep);
+    var stairStepGeometry, stairsStep;
+    for (var i = 1; i <= stepsQuantity; i++) {
+        stairStepGeometry = new THREE.BoxGeometry(width, height / stepsQuantity, depth / stepsQuantity * (stepsQuantity - i + 1));
+        stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
+        stairsStep.position.set(0.0, (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ + (depth / stepsQuantity * (i - 1) / 2));
+        scene.add(stairsStep);
+    }
+}
 
-stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 30);
-stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2 + 10, 72.5);
-scene.add(stairsStep);
-
-stairsStepsGeometry = new THREE.BoxGeometry(40, 10, 40);
-stairsStep = new THREE.Mesh(stairsStepsGeometry, castleMaterial);
-stairsStep.position.set(0.0, stairsStepsGeometry.parameters.height / 2, 67.5);
-scene.add(stairsStep);
+createStair(40, 40, 40, 0, 67.5, 6);
 //
 //end stair steps
 
