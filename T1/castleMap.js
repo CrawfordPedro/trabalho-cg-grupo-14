@@ -54,7 +54,7 @@ var castleMaterial2 = setDefaultMaterial("lightgray");
 
 // create towers
 //
-var towerGeometry = new THREE.CylinderGeometry(25, 25, 50, 32);
+var towerGeometry = new THREE.CylinderGeometry(25, 25, 90, 32);
 var tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(100.0, towerGeometry.parameters.height / 2, 100.0);
 scene.add(tower);
@@ -75,7 +75,7 @@ scene.add(tower);
 
 // create walls
 //
-var wallGeometry = new THREE.BoxGeometry(200, 30, 25);
+var wallGeometry = new THREE.BoxGeometry(200, 60, 15);
 var wall = null;
 
 let backWall = new THREE.Mesh(wallGeometry, castleMaterial2);
@@ -83,7 +83,7 @@ backWall.position.set(0.0, wallGeometry.parameters.height / 2, 100.0);
 scene.add(backWall);
 
 
-let frontWallGeometry = new THREE.BoxGeometry(80, 30, 25);
+let frontWallGeometry = new THREE.BoxGeometry(80, 60, 25);
 let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallLeft.position.set(-50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallLeft);
@@ -105,7 +105,7 @@ scene.add(leftWall);
 
 //create side structures
 //
-var sideStructureGeometry = new THREE.BoxGeometry(39.5, 50, 40);
+var sideStructureGeometry = new THREE.BoxGeometry(39.5, 90, 40);
 var sideStructure = new THREE.Mesh(sideStructureGeometry, castleMaterial);
 sideStructure.position.set(107.5, sideStructureGeometry.parameters.height / 2, 0.0);
 scene.add(sideStructure);
@@ -286,7 +286,7 @@ function animateDoors() {
 
 //create exit structure
 //
-var exitStructureGeometry = new THREE.BoxGeometry(40, 50, 10);
+var exitStructureGeometry = new THREE.BoxGeometry(40, 90, 10);
 var exitStructure = new THREE.Mesh(exitStructureGeometry, castleMaterial);
 exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2, -82.5);
 // scene.add(exitStructure);
