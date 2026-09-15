@@ -12,10 +12,6 @@ material = setDefaultMaterial(); // create a basic material
 light = initDefaultBasicLight(scene); // Create a basic light to illuminate the scene
 var renderer = initRenderer("rgb(70, 150, 240)");
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(-5, 2, -5);
-camera.lookAt(new THREE.Vector3(0, 2, 0));
-
 const loader = new THREE.TextureLoader();
 const groundTexture = loader.load('../assets/textures/wood.png');
 groundTexture.colorSpace = THREE.SRGBColorSpace;
@@ -23,6 +19,9 @@ groundTexture.wrapS = THREE.MirroredRepeatWrapping;
 groundTexture.wrapT = THREE.RepeatWrapping;
 groundTexture.repeat.set(8, 8);
 
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(-5, 2, -5);
+camera.lookAt(new THREE.Vector3(0, 2, 0));
 const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
 
 let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
@@ -40,9 +39,6 @@ createGun(gun, material); // Call the function to create the gun
 // Listen window size changes
 window.addEventListener( 'resize', function(){onWindowResize(camera, renderer)}, false );
 
-// Show axes (parameter is size of each axis)
-let axesHelper = new THREE.AxesHelper( 12 );
-scene.add( axesHelper );
 
 const planeGeometry = new THREE.PlaneGeometry(50, 50, 5);
 const planeMaterial = new THREE.MeshLambertMaterial({
@@ -109,7 +105,7 @@ function movementControls(key, value) {
 function moveAnimate(delta) {
     raycaster.ray.origin.copy(controls.object.position);
     const isIntersectingGround = raycaster.intersectObjects(ground).length > 0;
-    const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
+    //const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
     if (moveForward) {
         controls.moveForward(speed * delta);
@@ -132,9 +128,9 @@ function moveAnimate(delta) {
         camera.position.y -= speed * delta;
     }
 //gravity code
-    if(!isIntersectingGround) {
-        camera.position.y -= speed * delta;
-    }
+   // if(!isIntersectingGround) {
+   //     camera.position.y -= speed * delta;
+    //}
 }
 const clock = new THREE.Timer();
 render();

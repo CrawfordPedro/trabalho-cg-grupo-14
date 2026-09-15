@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../build/jsm/controls/OrbitControls.js';
-import KeyboardState from '../libs/util/KeyboardState.js';
+import {PointerLockControls} from '../build/jsm/controls/PointerLockControls.js';
 import {
     initRenderer,
     initCamera,
@@ -15,22 +15,34 @@ import {
 let doorPositionX = 0.0;
 let doorPositionY = -100.0;
 
-let scene, renderer, camera, material, light, orbit;; // Initial variables
+let scene, renderer, material, light, orbit;; // Initial variables
 scene = new THREE.Scene();    // Create main scene
 renderer = initRenderer();    // Init a basic renderer
-camera = initCamera(new THREE.Vector3(doorPositionX, 10, doorPositionY - 40)); // Init camera in this position
 material = setDefaultMaterial(); // create a basic material
 light = initDefaultBasicLight(scene); // Create a basic light to illuminate the scene
-orbit = new OrbitControls(camera, renderer.domElement); // Enable mouse rotation, pan, zoom etc.
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(-5, 2, -5);
+camera.lookAt(new THREE.Vector3(0, 2, 0));
+const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
+
+
+let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
+function createGun(gun, material) {
+gun = new THREE.Mesh(gun, material); // Create the gun mesh
+gun.position.set(0, -0.75, -1.5); // Set the position of the gun
+gun.scale.set(0.5, 0.5, 0.5); // Set the scale of the gun
+gun.rotation.x = -Math.PI / 2; // Rotate the gun to face forward
+camera.add(gun); // Add the gun to the camera so it moves with it
+scene.add(camera); // Add the camera (with the gun) to the scene
+}
+
+createGun(gun, material); // Call the function to create the gun
 
 // Listen window size changes
-window.addEventListener('resize', function () { onWindowResize(camera, renderer) }, false);
-
+window.addEventListener( 'resize', function(){onWindowResize(camera, renderer)}, false );
 // Show text information onscreen
-showInformation();
 
-// To use the keyboard
-var keyboard = new KeyboardState();
 
 // Show axes (parameter is size of each axis)
 var axesHelper = new THREE.AxesHelper(12);
@@ -39,14 +51,6 @@ scene.add(axesHelper);
 // create the ground plane
 let plane = createGroundPlaneXZ(300, 600)
 scene.add(plane);
-
-// create a cube
-var cubeGeometry = new THREE.BoxGeometry(4, 4, 4);
-var cube = new THREE.Mesh(cubeGeometry, material);
-// position the cube
-cube.position.set(0.0, 2.0, 0.0);
-// add the cube to the scene
-scene.add(cube);
 
 //castle materials
 var castleMaterial = new THREE.MeshBasicMaterial({ color: 0x484D50 });
@@ -343,60 +347,103 @@ scene.add(externalGround2);
 //
 //end grounds
 
-var cubeAxesHelper = new THREE.AxesHelper(9);
-cube.add(cubeAxesHelper);
+//first person camera
+const controls = new PointerLockControls(camera, renderer.domElement);
+controls.pointerSpeed = 1.5;
 
-var positionMessage = new SecondaryBox("");
-positionMessage.changeStyle("rgba(0,0,0,0)", "lightgray", "16px", "ubuntu")
+const blocker = document.getElementById('blocker');
+const instructions = document.getElementById('instructions');
+
+instructions.addEventListener('click', function () {
+    controls.lock();
+}, false);
+
+controls.addEventListener('lock', function () {
+    blocker.style.display = 'none';
+});
+
+controls.addEventListener('unlock', function () {
+    blocker.style.display = 'block';
+});
+
+const speed = 20;
+let moveForward = false;
+let moveBackward = false;
+let moveLeft = false;
+let moveRight = false;
+let moveUp = false;
+let moveDown = false;
+
+window.addEventListener('keydown', (event) => movementControls(event.keyCode, true));
+window.addEventListener('keyup', (event) => movementControls(event.keyCode, false));
+
+function movementControls(key, value) {
+    switch (key) {
+        case 87: // W
+            moveForward = value;
+            break;
+        case 83: // S
+            moveBackward = value;
+            break;
+        case 65: // A
+            moveLeft = value;
+            break;
+        case 68: // D
+            moveRight = value;
+            break;
+        case 32:
+            moveUp = value;
+            break;
+        case 16:
+            moveDown = value;
+            break;
+    }
+}
+function moveAnimate(delta) {
+    raycaster.ray.origin.copy(controls.object.position);
+    //const isIntersectingGround = raycaster.intersectObjects(ground).length > 0;
+    //const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
+
+    if (moveForward) {
+        controls.moveForward(speed * delta);
+    }
+    else if (moveBackward) {
+        controls.moveForward(speed * -1 * delta);
+    }
+
+    if (moveRight) {
+        controls.moveRight(speed * delta);
+    }
+    else if (moveLeft) {
+        controls.moveRight(speed * -1 * delta);
+    }
+
+    if (moveUp && camera.position.y <= 100) {
+        camera.position.y += speed * delta;
+    }
+    else if (moveDown) {
+        camera.position.y -= speed * delta;
+    }
+//gravity code
+   // if(!isIntersectingGround) {
+   //     camera.position.y -= speed * delta;
+    //}
+}
+
+const clock = new THREE.Timer();
+
+//endfirst person camera
 
 render();
 
-function keyboardUpdate() {
-    keyboard.update();
-    if (keyboard.pressed("left")) cube.translateX(-0.3);
-    if (keyboard.pressed("right")) cube.translateX(0.3);
-    if (keyboard.pressed("up")) cube.translateY(0.3);
-    if (keyboard.pressed("down")) cube.translateY(-0.3);
-    if (keyboard.pressed("pageup")) cube.translateZ(0.3);
-    if (keyboard.pressed("pagedown")) cube.translateZ(-0.3);
+function render()
+{
+    clock.update();
 
-    let angle = THREE.MathUtils.degToRad(10);
-    if (keyboard.pressed("A")) cube.rotateY(angle);
-    if (keyboard.pressed("D")) cube.rotateY(-angle);
-
-    if (keyboard.pressed("W")) {
-        scale += .1;
-        cube.scale.set(scale, scale, scale);
+    if (controls.isLocked) {
+        moveAnimate(clock.getDelta());
     }
-    if (keyboard.pressed("S")) {
-        scale -= .1;
-        cube.scale.set(scale, scale, scale);
-    }
-    updatePositionMessage();
-}
 
-function updatePositionMessage() {
-    var str = "POS {" + cube.position.x.toFixed(1) + ", " + cube.position.y.toFixed(1) + ", " + cube.position.z.toFixed(1) + "} " +
-        "| SCL {" + cube.scale.x.toFixed(1) + ", " + cube.scale.y.toFixed(1) + ", " + cube.scale.z.toFixed(1) + "} " +
-        "| ROT {" + cube.rotation.x.toFixed(1) + ", " + cube.rotation.y.toFixed(1) + ", " + cube.rotation.z.toFixed(1) + "}";
-    positionMessage.changeMessage(str);
-}
-
-
-function showInformation() {
-    // Use this to show information onscreen
-    var controls = new InfoBox();
-    controls.add("Geometric Transformation");
-    controls.addParagraph();
-    controls.add("Use keyboard arrows to move the cube in XY.");
-    controls.add("Press Page Up or Page down to move the cube over the Z axis");
-    controls.add("Press 'A' and 'D' to rotate.");
-    controls.add("Press 'W' and 'S' to change scale");
-    controls.show();
-}
-
-function render() {
-    keyboardUpdate();
     requestAnimationFrame(render); // Show events
-    renderer.render(scene, camera) // Render scene
+    renderer.render(scene, camera); // Render scene
 }
