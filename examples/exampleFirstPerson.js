@@ -125,6 +125,7 @@ controls.addEventListener('unlock', function () {
 });
 
 const speed = 20;
+const collisionRadius = 1.5;
 let moveForward = false;
 let moveBackward = false;
 let moveLeft = false;
@@ -134,6 +135,23 @@ let moveDown = false;
 
 window.addEventListener('keydown', (event) => movementControls(event.keyCode, true));
 window.addEventListener('keyup', (event) => movementControls(event.keyCode, false));
+
+
+
+function getWallSlideDirection(normal, facingDirection) {
+    const horizontalFacing = facingDirection.clone().setY(0).normalize();
+    const wallTangent = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), normal).normalize();
+
+    if (wallTangent.lengthSq() === 0) {
+        return new THREE.Vector3();
+    }
+
+    if (wallTangent.dot(horizontalFacing) < 0) {
+        wallTangent.multiplyScalar(-1);
+    }
+
+    return wallTangent;
+}
 
 function movementControls(key, value) {
     switch (key) {
@@ -163,18 +181,54 @@ function moveAnimate(delta) {
     const isIntersectingGround = raycaster.intersectObjects([ground, ground2]).length > 0;
     const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
-    if (moveForward) {
-        controls.moveForward(speed * delta);
-    }
-    else if (moveBackward) {
-        controls.moveForward(speed * -1 * delta);
-    }
+    const forward = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    forward.normalize();
 
-    if (moveRight) {
-        controls.moveRight(speed * delta);
-    }
-    else if (moveLeft) {
-        controls.moveRight(speed * -1 * delta);
+    right.crossVectors(new THREE.Vector3(0, 1, 0), forward).normalize();
+
+    const desiredMove = new THREE.Vector3();
+    if ((moveForward && moveRight) || (moveForward && moveLeft)) desiredMove.addScaledVector(forward, speed/2 * delta);
+    else if (moveForward) desiredMove.addScaledVector(forward, speed * delta);
+
+    if ((moveBackward && moveRight) || (moveBackward && moveLeft)) desiredMove.addScaledVector(forward, -speed/2 * delta);
+    else if (moveBackward) desiredMove.addScaledVector(forward, -speed * delta);
+
+    if (moveRight) desiredMove.addScaledVector(right, -speed * delta);
+    if (moveLeft) desiredMove.addScaledVector(right, speed * delta);
+
+    if (desiredMove.lengthSq() > 0) {
+        const wallHit = new THREE.Raycaster(
+            camera.position.clone(),
+            desiredMove.clone().normalize(),
+            0,
+            collisionRadius + desiredMove.length() + 0.25
+        ).intersectObjects(walls, false)[0];
+
+        if (!wallHit) {
+            camera.position.add(desiredMove);
+        } else {
+            const wallNormal = wallHit.face.normal.clone().transformDirection(wallHit.object.matrixWorld).normalize();
+            const horizontalNormal = wallNormal.clone().setY(0).normalize();
+            const wallTangent = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), horizontalNormal).normalize();
+
+            if (wallTangent.lengthSq() > 0) {
+                const slideDir = wallTangent.dot(desiredMove.clone().setY(0)) >= 0 ? wallTangent : wallTangent.clone().multiplyScalar(-1);
+                const slideVector = slideDir.multiplyScalar(desiredMove.length());
+                const slideHit = new THREE.Raycaster(
+                    camera.position.clone(),
+                    slideVector.clone().normalize(),
+                    0,
+                    collisionRadius + slideVector.length() + 0.25
+                ).intersectObjects(walls, false)[0];
+
+                if (!slideHit) {
+                    camera.position.add(slideVector);
+                }
+            }
+        }
     }
 
     if (moveUp && camera.position.y <= 100) {
