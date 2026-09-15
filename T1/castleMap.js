@@ -15,7 +15,10 @@ import {
 let doorPositionX = 0.0;
 let doorPositionY = -100.0;
 
-let scene, renderer, material, light, orbit;; // Initial variables
+let scene, renderer, material, light, orbit; // Initial variables
+let cameraMode = "firstPerson"; // "firstPerson" ou "orbit"
+
+
 scene = new THREE.Scene();    // Create main scene
 renderer = initRenderer();    // Init a basic renderer
 material = setDefaultMaterial(); // create a basic material
@@ -24,9 +27,18 @@ light = initDefaultBasicLight(scene); // Create a basic light to illuminate the 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.set(-5, 2, -5);
 camera.lookAt(new THREE.Vector3(0, 2, 0));
-const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
+const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(),
+    new THREE.Vector3(0, -1, 0).normalize(),
+    0,
+    2
+);
 
+//create gun
+let gun;
+let muzzle;
 
+<<<<<<< HEAD
 let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
 function createGun(gun, material) {
     gun = new THREE.Mesh(gun, material); // Create the gun mesh
@@ -35,9 +47,212 @@ function createGun(gun, material) {
     gun.rotation.x = -Math.PI / 2; // Rotate the gun to face forward
     camera.add(gun); // Add the gun to the camera so it moves with it
     scene.add(camera); // Add the camera (with the gun) to the scene
+=======
+const gunRaycaster = new THREE.Raycaster();
+
+const cameraDirection = new THREE.Vector3();
+const muzzlePosition = new THREE.Vector3();
+const shotDirection = new THREE.Vector3();
+
+const shootableObjects = [];
+function createGun(geometry, material) {
+
+    gun = new THREE.Mesh(geometry, material);
+
+    gun.position.set(0, -0.75, -1.5);
+    gun.scale.set(0.5, 0.5, 0.5);
+    gun.rotation.x = -Math.PI / 2;
+
+    muzzle = new THREE.Object3D();
+
+    // ponta da arma
+    muzzle.position.set(0, 0, -1.5);
+
+    gun.add(muzzle);
+
+    camera.add(gun);
+    scene.add(camera);
+>>>>>>> t1-main
 }
 
-createGun(gun, material); // Call the function to create the gun
+const gunGeometry = new THREE.CylinderGeometry(
+    0.3,
+    0.3,
+    6.0,
+    32
+);
+
+createGun(gunGeometry, material);
+
+//create bullets
+const bullets = [];
+const bulletSpeed = 100;
+
+function createBullet(position, direction) {
+
+    const bulletGeometry = new THREE.SphereGeometry(0.5, 8, 8);
+
+    const bulletMaterial = new THREE.MeshBasicMaterial({
+        color: 0x000000
+    });
+
+    const bullet = new THREE.Mesh(
+        bulletGeometry,
+        bulletMaterial
+    );
+
+    bullet.position.copy(position);
+
+    // Guardamos a direção da bala
+    bullet.userData.direction = direction.clone();
+
+    scene.add(bullet);
+
+    bullets.push(bullet);
+}
+
+
+//shoot
+window.addEventListener('click', shoot);renderer.domElement.addEventListener('click', function () {
+
+    // Se estiver em primeira pessoa e o Pointer Lock
+    // ainda não estiver ativo, captura o mouse.
+    if (cameraMode === "firstPerson" && !controls.isLocked) {
+        controls.lock();
+        return;
+    }
+
+    // Se já estiver em primeira pessoa com o mouse capturado,
+    // o clique dispara.
+    if (cameraMode === "firstPerson" && controls.isLocked) {
+        shoot();
+    }
+
+});
+
+function shoot() {
+
+    //não atira na câmera orbital
+    if (cameraMode !== "firstPerson") return;
+
+    // Não atira se o mouse não estiver capturado
+    if (!controls.isLocked) return;
+
+    // ==========================================
+    // 1. Encontrar para onde a mira está olhando
+    // ==========================================
+
+    camera.getWorldDirection(cameraDirection);
+
+    gunRaycaster.set(
+        camera.position,
+        cameraDirection
+    );
+
+    const targetIntersects =
+        gunRaycaster.intersectObjects(
+            shootableObjects,
+            true
+        );
+
+    // ==========================================
+    // 2. Descobrir o ponto de destino
+    // ==========================================
+
+    let target;
+
+    if (targetIntersects.length > 0) {
+
+        // A mira acertou algum objeto
+        target = targetIntersects[0].point.clone();
+
+        console.log(
+            "Alvo:",
+            targetIntersects[0].object
+        );
+
+    } else {
+
+        // Não acertou nada.
+        // Criamos um ponto 1000 unidades à frente.
+
+        target = camera.position.clone()
+            .add(
+                cameraDirection.clone().multiplyScalar(1000)
+            );
+    }
+
+    // ==========================================
+    // 3. Posição da ponta da arma
+    // ==========================================
+
+    muzzle.getWorldPosition(muzzlePosition);
+
+    // ==========================================
+    // 4. Direção: arma -> alvo
+    // ==========================================
+
+    shotDirection
+        .subVectors(target, muzzlePosition)
+        .normalize();
+
+    createBullet(muzzlePosition, shotDirection);
+
+    // ==========================================
+    // 5. Raycast real do tiro
+    // ==========================================
+
+    gunRaycaster.set(
+        muzzlePosition,
+        shotDirection
+    );
+
+
+
+    const shotIntersects =
+        gunRaycaster.intersectObjects(
+            shootableObjects,
+            true
+        );
+
+    if (shotIntersects.length > 0) {
+
+        console.log(
+            "TIRO ACERTOU:",
+            shotIntersects[0].object
+        );
+
+        console.log(
+            "Ponto do impacto:",
+            shotIntersects[0].point
+        );
+    }
+}
+
+function updateBullets(delta) {
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+
+        const bullet = bullets[i];
+
+        bullet.position.add(
+            bullet.userData.direction
+                .clone()
+                .multiplyScalar(bulletSpeed * delta)
+        );
+
+        // Remove a bala depois de 1000 unidades
+        if (bullet.position.distanceTo(camera.position) > 1000) {
+
+            scene.remove(bullet);
+
+            bullet.geometry.dispose();
+            bullet.material.dispose();
+
+            bullets.splice(i, 1);
+        }
+    }
+}
 
 // Listen window size changes
 window.addEventListener('resize', function () { onWindowResize(camera, renderer) }, false);
@@ -363,6 +578,130 @@ scene.add(externalGround2);
 const controls = new PointerLockControls(camera, renderer.domElement);
 controls.pointerSpeed = 1.5;
 
+//orbit camera configuration
+orbit = new OrbitControls(camera, renderer.domElement);
+
+orbit.enabled = false;
+
+orbit.minDistance = 5;
+orbit.maxDistance = 50;
+
+// Mouse
+orbit.enableRotate = true;
+orbit.enableZoom = true;
+orbit.enablePan = false;
+
+// Suavização
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
+
+const playerPosition = new THREE.Vector3(); //cria posição virtual do jogador
+const orbitTarget = new THREE.Vector3(); //ponto para onde a câmera orbital olha
+
+//Função para a troca de câmera
+function toggleCamera() {
+    if (cameraMode === "firstPerson") {
+        switchToOrbit();
+    } else {
+        switchToFirstPerson();
+    }
+}
+
+//CAMERA ORBITAL
+function switchToOrbit() {
+
+    cameraMode = "orbit";
+
+    // Esconde a arma
+    gun.visible = false;
+
+    // Guarda a posição do jogador
+    playerPosition.copy(camera.position);
+
+    // Define o centro da órbita
+    orbitTarget.copy(playerPosition);
+
+    // Define o alvo do OrbitControls
+    orbit.target.copy(orbitTarget);
+
+    // Posiciona a câmera atrás/acima do jogador
+    camera.position.set(
+        playerPosition.x + 10,
+        playerPosition.y + 6,
+        playerPosition.z + 10
+    );
+
+    // Ativa OrbitControls ANTES do update
+    orbit.enabled = true;
+
+    orbit.update();
+
+    // Libera Pointer Lock
+    if (controls.isLocked) {
+        controls.unlock();
+    }
+
+    // Garante que o blocker não apareça
+    blocker.style.display = "none";
+}
+
+
+//CAMERA PRIMEIRA PESSOA
+function switchToFirstPerson() {
+
+    cameraMode = "firstPerson";
+
+    // Desliga OrbitControls
+    orbit.enabled = false;
+
+    // Arma volta
+    gun.visible = true;
+
+    // Jogador continua na mesma posição
+    camera.position.copy(playerPosition);
+
+    // Direção da câmera orbital
+    const direction = new THREE.Vector3();
+
+    direction.subVectors(
+        orbit.target,
+        camera.position
+    );
+
+    direction.y = 0;
+
+    if (direction.lengthSq() > 0) {
+
+        direction.normalize();
+
+        const lookAtPosition =
+            camera.position.clone().add(direction);
+
+        camera.lookAt(lookAtPosition);
+    }
+
+}
+//sincroniza a orientação da câmera com o PointerLockControls
+function syncPointerLockRotation() {
+
+    const direction = new THREE.Vector3();
+
+    direction.subVectors(
+        orbit.target,
+        camera.position
+    ).normalize();
+
+    const euler = new THREE.Euler(0, 0, 0, "YXZ");
+
+    euler.setFromQuaternion(
+        camera.quaternion,
+        "YXZ"
+    );
+
+    camera.rotation.copy(euler);
+}
+
+
 const blocker = document.getElementById('blocker');
 const instructions = document.getElementById('instructions');
 
@@ -372,10 +711,6 @@ instructions.addEventListener('click', function () {
 
 controls.addEventListener('lock', function () {
     blocker.style.display = 'none';
-});
-
-controls.addEventListener('unlock', function () {
-    blocker.style.display = 'block';
 });
 
 const speed = 20;
@@ -411,28 +746,128 @@ function movementControls(key, value) {
             break;
     }
 }
+
+//Cria tecla pra trocar de câmera
+window.addEventListener("keydown", (event) => {
+
+    if (event.key.toLowerCase() === "c") {
+        toggleCamera();
+    }
+
+});
+
+//Animação e movimento para ambas as câmeras
 function moveAnimate(delta) {
-    raycaster.ray.origin.copy(controls.object.position);
-    //const isIntersectingGround = raycaster.intersectObjects(ground).length > 0;
-    //const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
-    if (moveForward) {
-        controls.moveForward(speed * delta);
-    }
-    else if (moveBackward) {
-        controls.moveForward(speed * -1 * delta);
-    }
+    const distance = speed * delta;
 
-    if (moveRight) {
-        controls.moveRight(speed * delta);
-    }
-    else if (moveLeft) {
-        controls.moveRight(speed * -1 * delta);
-    }
+    if (cameraMode === "firstPerson") {
 
-    if (moveUp && camera.position.y <= 100) {
-        camera.position.y += speed * delta;
+        // ============================
+        // PRIMEIRA PESSOA
+        // ============================
+
+        if (moveForward) {
+            controls.moveForward(distance);
+        }
+
+        if (moveBackward) {
+            controls.moveForward(-distance);
+        }
+
+        if (moveRight) {
+            controls.moveRight(distance);
+        }
+
+        if (moveLeft) {
+            controls.moveRight(-distance);
+        }
+
+        if (moveUp && camera.position.y <= 100) {
+            camera.position.y += distance;
+        }
+
+        if (moveDown) {
+            camera.position.y -= distance;
+        }
+
+        // A posição do jogador é a posição da câmera
+        playerPosition.copy(camera.position);
+
+    } else {
+
+        // ============================
+        // CÂMERA ORBITAL
+        // ============================
+
+        const forward = new THREE.Vector3();
+        const right = new THREE.Vector3();
+
+        // Direção para frente da câmera
+        camera.getWorldDirection(forward);
+
+        // Não queremos subir/descer quando apertamos W
+        forward.y = 0;
+        forward.normalize();
+
+        // Vetor lateral
+        right.crossVectors(
+            forward,
+            camera.up
+        ).normalize();
+
+        // W
+        if (moveForward) {
+
+            playerPosition.add(
+                forward.clone().multiplyScalar(distance)
+            );
+        }
+
+        // S
+        if (moveBackward) {
+
+            playerPosition.add(
+                forward.clone().multiplyScalar(-distance)
+            );
+        }
+
+        // D
+        if (moveRight) {
+
+            playerPosition.add(
+                right.clone().multiplyScalar(distance)
+            );
+        }
+
+        // A
+        if (moveLeft) {
+
+            playerPosition.add(
+                right.clone().multiplyScalar(-distance)
+            );
+        }
+
+        // Espaço
+        if (moveUp && playerPosition.y <= 100) {
+            playerPosition.y += distance;
+        }
+
+        // Shift
+        if (moveDown) {
+            playerPosition.y -= distance;
+        }
+
+        const movement = new THREE.Vector3()
+            .subVectors(playerPosition, orbitTarget);
+
+        camera.position.add(movement);
+
+        // Move o centro orbital junto
+        orbitTarget.copy(playerPosition);
+        orbit.target.copy(orbitTarget);
     }
+<<<<<<< HEAD
     else if (moveDown) {
         camera.position.y -= speed * delta;
     }
@@ -440,6 +875,8 @@ function moveAnimate(delta) {
     // if(!isIntersectingGround) {
     //     camera.position.y -= speed * delta;
     //}
+=======
+>>>>>>> t1-main
 }
 
 const clock = new THREE.Timer();
@@ -448,13 +885,20 @@ const clock = new THREE.Timer();
 
 render();
 
+<<<<<<< HEAD
 function render() {
     clock.update();
+=======
+function render()
+{
+   clock.update();
+>>>>>>> t1-main
 
-    if (controls.isLocked) {
-        moveAnimate(clock.getDelta());
-    }
+    const delta = clock.getDelta();
 
-    requestAnimationFrame(render); // Show events
-    renderer.render(scene, camera); // Render scene
+    moveAnimate(delta);
+
+    updateBullets(delta);
+    requestAnimationFrame(render);
+    renderer.render(scene, camera);
 }
