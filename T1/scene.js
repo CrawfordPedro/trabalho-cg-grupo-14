@@ -30,18 +30,6 @@ const raycaster = new THREE.Raycaster(
     2
 );
 
-// let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
-// function createGun(gun, material) {
-// gun = new THREE.Mesh(gun, material); // Create the gun mesh
-// gun.position.set(0, -0.75, -1.5); // Set the position of the gun
-// gun.scale.set(0.5, 0.5, 0.5); // Set the scale of the gun
-// gun.rotation.x = -Math.PI / 2; // Rotate the gun to face forward
-// camera.add(gun); // Add the gun to the camera so it moves with it
-// scene.add(camera); // Add the camera (with the gun) to the scene
-// }
-//createGun(gun, material); // Call the function to create the gun
-
-
 //create gun
 let gun;
 let muzzle;
@@ -308,7 +296,7 @@ function movementControls(key, value) {
 function moveAnimate(delta) {
     raycaster.ray.origin.copy(controls.object.position);
     const isIntersectingGround = raycaster.intersectObjects(ground).length > 0;
-    //const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
+    const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
     if (moveForward) {
         controls.moveForward(speed * delta);
@@ -331,9 +319,9 @@ function moveAnimate(delta) {
         camera.position.y -= speed * delta;
     }
 //gravity code
-   // if(!isIntersectingGround) {
-     //   camera.position.y -= speed * delta;
-    //}
+    if(!isIntersectingGround) {
+       camera.position.y -= speed * delta;
+    }
 }
 const clock = new THREE.Timer();
 render();
