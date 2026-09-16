@@ -894,7 +894,7 @@ function moveAnimate(delta) {
         // ============================
         raycaster.ray.origin.copy(controls.object.position);
         const isIntersectingGround = raycaster.intersectObjects([plane, castelGround]).length > 0;
-        // const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
+        const isIntersectingWalls = raycaster.intersectObjects(walls).length > 0;
 
         const forward = new THREE.Vector3();
         const right = new THREE.Vector3();
@@ -945,19 +945,17 @@ function moveAnimate(delta) {
                 }
             }
         }
-
+        //impede ao infinito e além
         if (moveUp && camera.position.y <= 100) {
             camera.position.y += speed * delta;
         }
-        else if (moveDown && !isIntersectingGround) {
+        else if (moveDown) {
             camera.position.y -= speed * delta;
         }
-        // else if (moveDown && !isIntersectingGround && !isIntersectingRamp) {
-        //     camera.position.y -= speed * delta;
-        // }
-        // else if (isIntersectingRamp) {
-        //     camera.position.y += speed / 2 * delta;
-        // }
+        //gravidade
+        if(!isIntersectingGround && !isIntersectingWalls && camera.position.y > 0.5){
+            camera.position.y -= speed/2 * delta;
+        }
 
         // A posição do jogador é a posição da câmera
         playerPosition.copy(camera.position);
