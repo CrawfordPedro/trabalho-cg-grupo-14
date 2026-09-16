@@ -254,7 +254,7 @@ function checkDoorDistance() {
         const doorPosition = new THREE.Vector3();
         doorSet.doorSet.getWorldPosition(doorPosition);
         const distance = camera.position.distanceTo(doorPosition);
-        doorSet.target = distance < doorDetectionDistance ? Math.PI / 2 : 0;
+        doorSet.target = distance < doorDetectionDistance? THREE.MathUtils.degToRad(85) : 0;
     }
 }
 
