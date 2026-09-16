@@ -159,49 +159,35 @@ walls.push(frontStructure);
 
 //create entrance structures
 //
-let entranceStructureX = 25;
-let entranceStructureY = 120;
 let entranceStructureOffset = 2.5;
+
 var entranceStructureGeometry = new THREE.BoxGeometry(15, 50, 15);
 let entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
-entranceStructure.position.set(
-    entranceStructureX,
-    entranceStructureGeometry.parameters.height / 2,
-    -entranceStructureY
-);
-scene.add(entranceStructure);
-walls.push(entranceStructure);
-let entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
-entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
-entranceStructure.position.set(
-    entranceStructureX + entranceStructureOffset,
-    entranceStructureGeometry2.parameters.height / 2,
-    -(entranceStructureY - entranceStructureOffset)
-);
+entranceStructure.position.set(25, entranceStructureGeometry.parameters.height / 2, -120);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
 
-entranceStructureX = 25;
-entranceStructureY = 120;
+let entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
+entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
+entranceStructure.position.set(27.5, entranceStructureGeometry2.parameters.height / 2, -117.5);
+scene.add(entranceStructure);
+walls.push(entranceStructure);
+
 entranceStructureOffset = 2.5;
 entranceStructureGeometry = new THREE.BoxGeometry(15, 50, 15);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
-entranceStructure.position.set(
-    -entranceStructureX,
-    entranceStructureGeometry.parameters.height / 2,
-    -entranceStructureY
-);
+entranceStructure.position.set(-25, entranceStructureGeometry.parameters.height / 2, -120);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
+
 entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
-entranceStructure.position.set(
-    -entranceStructureX - entranceStructureOffset,
-    entranceStructureGeometry2.parameters.height / 2,
-    -(entranceStructureY - entranceStructureOffset)
-);
+entranceStructure.position.set(-27.5, entranceStructureGeometry2.parameters.height / 2, -117.5);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
+
+entranceStructureGeometry = new THREE.BoxGeometry(15, 30, 15);
+//ERRADO
 
 // Doors
 
@@ -339,7 +325,7 @@ function createStair(width, height, depth, positionX, positionY, positionZ, angl
     rampGeometry.computeVertexNormals();
 
     const ramp = new THREE.Mesh(rampGeometry, castleMaterial);
-    ramp.visible = false;
+    // ramp.visible = false;
     ramp.rotation.y = THREE.MathUtils.degToRad(angle);
     ramp.rotation.x = Math.PI;
 
