@@ -547,21 +547,67 @@ exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2, -82
 
 //create stair steps
 //
-function createStair(width, height, depth, positionY, positionZ, stepsQuantity) {
+function createStair(width, height, depth, positionX, positionY, positionZ, angle, stepsQuantity) {
 
     var stairStepGeometry, stairsStep;
     for (var i = 1; i <= stepsQuantity; i++) {
-        stairStepGeometry = new THREE.BoxGeometry(width, height / stepsQuantity, depth / stepsQuantity * (stepsQuantity - i + 1));
-        stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
-        stairsStep.position.set(0.0, (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ + (depth / stepsQuantity * (i - 1) / 2));
+        if (angle == 0 || angle == 360) {
+            stairStepGeometry = new THREE.BoxGeometry(width, height / stepsQuantity, depth / stepsQuantity * (stepsQuantity - i + 1));
+            stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
+            stairsStep.position.set(positionX, (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ + (depth / stepsQuantity * (i - 1) / 2));
+        } else if (angle == 90) {
+            stairStepGeometry = new THREE.BoxGeometry(width / stepsQuantity * (stepsQuantity - i + 1), height / stepsQuantity, depth);
+            stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
+            stairsStep.position.set(positionX + (width / stepsQuantity * (i - 1) / 2), (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ);
+        } else if (angle == 180) {
+            stairStepGeometry = new THREE.BoxGeometry(width, height / stepsQuantity, depth / stepsQuantity * (stepsQuantity - i + 1));
+            stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
+            stairsStep.position.set(positionX, (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ - (depth / stepsQuantity * (i - 1) / 2));
+        } else if (angle == 270) {
+            stairStepGeometry = new THREE.BoxGeometry(width / stepsQuantity * (stepsQuantity - i + 1), height / stepsQuantity, depth);
+            stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
+            stairsStep.position.set(positionX - (width / stepsQuantity * (i - 1) / 2), (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ);
+        }
         scene.add(stairsStep);
         walls.push(stairsStep);
     }
 }
 
-createStair(40, 40, 40, 0, 67.5, 6);
+createStair(39.5, 40, 40, 0, 0, 67.5, 0, 9);
 //
 //end stair steps
+
+//create rooms
+//
+var roomSideWallGeometry = new THREE.BoxGeometry(15, 40, 200);
+var roomSideWallRight = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallRight.position.set(27.25, roomSideWallGeometry.parameters.height / 2, 0);
+scene.add(roomSideWallRight);
+walls.push(roomSideWallRight);
+
+var roomSideWallLeft = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallLeft.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, 0);
+scene.add(roomSideWallLeft);
+walls.push(roomSideWallLeft);
+
+var roomCeilingGeometry = new THREE.BoxGeometry(75, 10, 200);
+var roomCeilingRight = new THREE.Mesh(roomCeilingGeometry, castleMaterial2);
+roomCeilingRight.position.set(67.5, roomSideWallGeometry.parameters.height - roomCeilingGeometry.parameters.height / 2, 0);
+scene.add(roomCeilingRight);
+walls.push(roomCeilingRight);
+
+createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, 82.5, 0, 5);
+createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, -77.5, 180, 5);
+
+var roomCeilingLeft = new THREE.Mesh(roomCeilingGeometry, castleMaterial2);
+roomCeilingLeft.position.set(-67.5, roomSideWallGeometry.parameters.height - roomCeilingGeometry.parameters.height / 2, 0);
+scene.add(roomCeilingLeft);
+walls.push(roomCeilingLeft);
+
+createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, 82.5, 0, 5);
+createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, -77.5, 180, 5);
+//
+//end rooms
 
 //create grounds
 //
@@ -824,12 +870,12 @@ function movementControls(key, value) {
         case 39: // Seta para direita
             moveRight = value;
             break;
-        // case 32:
-        //     moveUp = value;
-        //     break;
-        // case 16:
-        //     moveDown = value;
-        //     break;
+        case 32:
+            moveUp = value;
+            break;
+        case 16:
+            moveDown = value;
+            break;
     }
 }
 
