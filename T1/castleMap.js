@@ -256,7 +256,7 @@ var axesHelper = new THREE.AxesHelper(12);
 scene.add(axesHelper);
 
 // create the ground plane
-let plane = createGroundPlaneXZ(300, 600)
+let plane = createGroundPlaneXZ(400, 600)
 scene.add(plane);
 
 //castle materials
@@ -569,11 +569,10 @@ function createStair(width, height, depth, positionX, positionY, positionZ, angl
             stairsStep.position.set(positionX - (width / stepsQuantity * (i - 1) / 2), (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ);
         }
         scene.add(stairsStep);
-        walls.push(stairsStep);
     }
 }
 
-createStair(39.5, 40, 40, 0, 0, 67.5, 0, 9);
+createStair(39.5, 40, 40, 0, 0, 67.5, 0, 24);
 //
 //end stair steps
 
@@ -596,16 +595,16 @@ roomCeilingRight.position.set(67.5, roomSideWallGeometry.parameters.height - roo
 scene.add(roomCeilingRight);
 walls.push(roomCeilingRight);
 
-createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, 82.5, 0, 5);
-createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, -77.5, 180, 5);
+createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, 82.5, 0, 15);
+createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, -77.5, 180, 15);
 
 var roomCeilingLeft = new THREE.Mesh(roomCeilingGeometry, castleMaterial2);
 roomCeilingLeft.position.set(-67.5, roomSideWallGeometry.parameters.height - roomCeilingGeometry.parameters.height / 2, 0);
 scene.add(roomCeilingLeft);
 walls.push(roomCeilingLeft);
 
-createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, 82.5, 0, 5);
-createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, -77.5, 180, 5);
+createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, 82.5, 0, 15);
+createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, -77.5, 180, 15);
 //
 //end rooms
 
