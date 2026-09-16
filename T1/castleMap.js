@@ -16,6 +16,7 @@ let doorPositionX = 0.0;
 let doorPositionY = -100.0;
 
 let scene, renderer, material, light, orbit; // Initial variables
+const walls = [];
 let cameraMode = "firstPerson"; // "firstPerson" ou "orbit"
 
 
@@ -38,16 +39,6 @@ const raycaster = new THREE.Raycaster(
 let gun;
 let muzzle;
 
-<<<<<<< HEAD
-let gun = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32); // Create an empty object to hold the gun model
-function createGun(gun, material) {
-    gun = new THREE.Mesh(gun, material); // Create the gun mesh
-    gun.position.set(0, -0.75, -1.5); // Set the position of the gun
-    gun.scale.set(0.5, 0.5, 0.5); // Set the scale of the gun
-    gun.rotation.x = -Math.PI / 2; // Rotate the gun to face forward
-    camera.add(gun); // Add the gun to the camera so it moves with it
-    scene.add(camera); // Add the camera (with the gun) to the scene
-=======
 const gunRaycaster = new THREE.Raycaster();
 
 const cameraDirection = new THREE.Vector3();
@@ -72,7 +63,6 @@ function createGun(geometry, material) {
 
     camera.add(gun);
     scene.add(camera);
->>>>>>> t1-main
 }
 
 const gunGeometry = new THREE.CylinderGeometry(
@@ -113,7 +103,7 @@ function createBullet(position, direction) {
 
 
 //shoot
-window.addEventListener('click', shoot);renderer.domElement.addEventListener('click', function () {
+window.addEventListener('click', shoot); renderer.domElement.addEventListener('click', function () {
 
     // Se estiver em primeira pessoa e o Pointer Lock
     // ainda não estiver ativo, captura o mouse.
@@ -277,18 +267,22 @@ var towerGeometry = new THREE.CylinderGeometry(25, 25, 90, 32);
 var tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(100.0, towerGeometry.parameters.height / 2, 100.0);
 scene.add(tower);
+walls.push(tower);
 
 tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(-100.0, towerGeometry.parameters.height / 2, 100.0);
 scene.add(tower);
+walls.push(tower);
 
 tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(100.0, towerGeometry.parameters.height / 2, -100.0);
 scene.add(tower);
+walls.push(tower);
 
 tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(-100.0, towerGeometry.parameters.height / 2, -100.0);
 scene.add(tower);
+walls.push(tower);
 //
 //end towers
 
@@ -302,14 +296,17 @@ var rightWallGeometry3 = new THREE.BoxGeometry(25, 60, 10);
 let backWall = new THREE.Mesh(wallGeometry, castleMaterial2);
 backWall.position.set(0.0, wallGeometry.parameters.height / 2, 100.0);
 scene.add(backWall);
+walls.push(backWall);
 
 let frontWallGeometry = new THREE.BoxGeometry(80, 60, 25);
 let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallLeft.position.set(-50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallLeft);
+walls.push(frontWallLeft);
 let frontWallRight = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallRight.position.set(50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallRight);
+walls.push(frontWallRight);
 
 let leftWalls = new THREE.Mesh(wallGeometry, castleMaterial2);
 leftWalls.rotation.y = Math.PI / 2;
@@ -317,21 +314,25 @@ leftWalls.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
 // let bbWall = new THREE.Box3().setFromObject(leftWalls);
 // let bbHelper1 = createBBHelper(bbWall, 'white')
 scene.add(leftWalls);
+walls.push(leftWalls);
 
 let rightWall = new THREE.Mesh(rightWallGeometry, castleMaterial2);
 rightWall.rotation.y = Math.PI / 2;
 rightWall.position.set(100.0, wallGeometry.parameters.height / 2, 50.0);
 scene.add(rightWall);
+walls.push(rightWall);
 
 let rightWall2 = new THREE.Mesh(rightWallGeometry2, castleMaterial2);
 rightWall2.rotation.y = Math.PI / 2;
 rightWall2.position.set(110.0, wallGeometry.parameters.height / 2, -40.0);
 scene.add(rightWall2);
+walls.push(rightWall2);
 
 let rightWall3 = new THREE.Mesh(rightWallGeometry3, castleMaterial2);
 rightWall3.rotation.y = Math.PI / 2;
 rightWall3.position.set(100.0, wallGeometry.parameters.height / 2, -65.0);
 scene.add(rightWall3);
+walls.push(rightWall3);
 
 // function createBBHelper(bb, color) {
 //     // Create a bounding box helper
@@ -348,14 +349,17 @@ var sideStructureGeometry = new THREE.BoxGeometry(39.5, 90, 40);
 var sideStructure = new THREE.Mesh(sideStructureGeometry, castleMaterial);
 sideStructure.position.set(107.5, sideStructureGeometry.parameters.height / 2, 0.0);
 scene.add(sideStructure);
+walls.push(sideStructure);
 
 sideStructure = new THREE.Mesh(sideStructureGeometry, castleMaterial);
 sideStructure.position.set(-107.5, sideStructureGeometry.parameters.height / 2, 0.0);
 scene.add(sideStructure);
+walls.push(sideStructure);
 
 sideStructure = new THREE.Mesh(sideStructureGeometry, castleMaterial);
 sideStructure.position.set(0.0, sideStructureGeometry.parameters.height / 2, 107.5);
 scene.add(sideStructure);
+walls.push(sideStructure);
 //
 //end side structures
 
@@ -365,6 +369,7 @@ var frontStructureGeometry = new THREE.BoxGeometry(20, wallGeometry.parameters.h
 var frontStructure = new THREE.Mesh(frontStructureGeometry, castleMaterial2);
 frontStructure.position.set(0, (wallGeometry.parameters.height - 20) / 2 + 20, -100);
 scene.add(frontStructure);
+walls.push(frontStructure);
 //
 //end front structure
 
@@ -551,12 +556,12 @@ createStair(40, 40, 40, 0, 67.5, 6);
 
 //create grounds
 //
-var castleGroundGeometry = new THREE.PlaneGeometry(210, 200);
-var castleGroundMaterial = setDefaultMaterial("green");
-var castleGround = new THREE.Mesh(castleGroundGeometry, castleGroundMaterial);
-castleGround.position.set(0.0, 0.2, 0.0);
-castleGround.rotation.x = -Math.PI / 2;
-scene.add(castleGround);
+var castelGroundGeometry = new THREE.PlaneGeometry(210, 200);
+var castelGroundMaterial = setDefaultMaterial("green");
+var castelGround = new THREE.Mesh(castelGroundGeometry, castelGroundMaterial);
+castelGround.position.set(0.0, 0.2, 0.0);
+castelGround.rotation.x = -Math.PI / 2;
+scene.add(castelGround);
 
 var externalGroundGeometry = new THREE.PlaneGeometry(30, 135);
 var externalGroundMaterial = setDefaultMaterial("brown");
@@ -714,6 +719,7 @@ controls.addEventListener('lock', function () {
 });
 
 const speed = 20;
+const collisionRadius = 1.5;
 let moveForward = false;
 let moveBackward = false;
 let moveLeft = false;
@@ -738,12 +744,12 @@ function movementControls(key, value) {
         case 68: // D
             moveRight = value;
             break;
-        case 32:
-            moveUp = value;
-            break;
-        case 16:
-            moveDown = value;
-            break;
+        // case 32:
+        //     moveUp = value;
+        //     break;
+        // case 16:
+        //     moveDown = value;
+        //     break;
     }
 }
 
@@ -766,30 +772,72 @@ function moveAnimate(delta) {
         // ============================
         // PRIMEIRA PESSOA
         // ============================
+        raycaster.ray.origin.copy(controls.object.position);
+        const isIntersectingGround = raycaster.intersectObjects([plane, castelGround]).length > 0;
+        // const isIntersectingRamp = raycaster.intersectObject(ramp).length > 0;
 
-        if (moveForward) {
-            controls.moveForward(distance);
-        }
+        const forward = new THREE.Vector3();
+        const right = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        forward.normalize();
 
-        if (moveBackward) {
-            controls.moveForward(-distance);
-        }
+        right.crossVectors(new THREE.Vector3(0, 1, 0), forward).normalize();
 
-        if (moveRight) {
-            controls.moveRight(distance);
-        }
+        const desiredMove = new THREE.Vector3();
+        if ((moveForward && moveRight) || (moveForward && moveLeft)) desiredMove.addScaledVector(forward, speed / 2 * delta);
+        else if (moveForward) desiredMove.addScaledVector(forward, speed * delta);
 
-        if (moveLeft) {
-            controls.moveRight(-distance);
+        if ((moveBackward && moveRight) || (moveBackward && moveLeft)) desiredMove.addScaledVector(forward, -speed / 2 * delta);
+        else if (moveBackward) desiredMove.addScaledVector(forward, -speed * delta);
+
+        if (moveRight) desiredMove.addScaledVector(right, -speed * delta);
+        if (moveLeft) desiredMove.addScaledVector(right, speed * delta);
+
+        if (desiredMove.lengthSq() > 0) {
+            const wallHit = new THREE.Raycaster(
+                camera.position.clone(),
+                desiredMove.clone().normalize(),
+                0,
+                collisionRadius + desiredMove.length() + 0.25
+            ).intersectObjects(walls, false)[0];
+
+            if (!wallHit) {
+                camera.position.add(desiredMove);
+            } else {
+                const wallNormal = wallHit.face.normal.clone().transformDirection(wallHit.object.matrixWorld).normalize();
+                const horizontalNormal = wallNormal.clone().setY(0).normalize();
+                const wallTangent = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), horizontalNormal).normalize();
+
+                if (wallTangent.lengthSq() > 0) {
+                    const slideDir = wallTangent.dot(desiredMove.clone().setY(0)) >= 0 ? wallTangent : wallTangent.clone().multiplyScalar(-1);
+                    const slideVector = slideDir.multiplyScalar(desiredMove.length());
+                    const slideHit = new THREE.Raycaster(
+                        camera.position.clone(),
+                        slideVector.clone().normalize(),
+                        0,
+                        collisionRadius + slideVector.length() + 0.25
+                    ).intersectObjects(walls, false)[0];
+
+                    if (!slideHit) {
+                        camera.position.add(slideVector);
+                    }
+                }
+            }
         }
 
         if (moveUp && camera.position.y <= 100) {
-            camera.position.y += distance;
+            camera.position.y += speed * delta;
         }
-
-        if (moveDown) {
-            camera.position.y -= distance;
+        else if (moveDown && !isIntersectingGround) {
+            camera.position.y -= speed * delta;
         }
+        // else if (moveDown && !isIntersectingGround && !isIntersectingRamp) {
+        //     camera.position.y -= speed * delta;
+        // }
+        // else if (isIntersectingRamp) {
+        //     camera.position.y += speed / 2 * delta;
+        // }
 
         // A posição do jogador é a posição da câmera
         playerPosition.copy(camera.position);
@@ -849,14 +897,14 @@ function moveAnimate(delta) {
         }
 
         // Espaço
-        if (moveUp && playerPosition.y <= 100) {
-            playerPosition.y += distance;
-        }
+        // if (moveUp && playerPosition.y <= 100) {
+        //     playerPosition.y += distance;
+        // }
 
         // Shift
-        if (moveDown) {
-            playerPosition.y -= distance;
-        }
+        // if (moveDown) {
+        //     playerPosition.y -= distance;
+        // }
 
         const movement = new THREE.Vector3()
             .subVectors(playerPosition, orbitTarget);
@@ -867,16 +915,6 @@ function moveAnimate(delta) {
         orbitTarget.copy(playerPosition);
         orbit.target.copy(orbitTarget);
     }
-<<<<<<< HEAD
-    else if (moveDown) {
-        camera.position.y -= speed * delta;
-    }
-    //gravity code
-    // if(!isIntersectingGround) {
-    //     camera.position.y -= speed * delta;
-    //}
-=======
->>>>>>> t1-main
 }
 
 const clock = new THREE.Timer();
@@ -885,14 +923,8 @@ const clock = new THREE.Timer();
 
 render();
 
-<<<<<<< HEAD
 function render() {
     clock.update();
-=======
-function render()
-{
-   clock.update();
->>>>>>> t1-main
 
     const delta = clock.getDelta();
 
