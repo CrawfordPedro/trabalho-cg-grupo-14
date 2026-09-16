@@ -12,9 +12,6 @@ import {
     createGroundPlaneXZ
 } from "../libs/util/util.js";
 
-let doorPositionX = 0.0;
-let doorPositionY = -100.0;
-
 let scene, renderer, material, light, orbit; // Initial variables
 const walls = [];
 let cameraMode = "firstPerson"; // "firstPerson" ou "orbit"
@@ -431,76 +428,46 @@ var doorGeometry = new THREE.BoxGeometry(doorWidth, doorHeight, doorDepth);
 
 const doorMaterial = setDefaultMaterial("brown");
 
-// Left door
-const leftHinge = new THREE.Group();
+const doorSets = [];
 
-leftHinge.position.set(
-    doorPositionX + doorWidth,
-    doorHeight / 2,
-    doorPositionY
-);
+function createDoorSet(position, rotationY = 0) {
+    const doorSet = new THREE.Group();
+    doorSet.position.copy(position);
+    doorSet.rotation.y = rotationY;
 
-const leftDoorGeometry = doorGeometry;
+    const leftHinge = new THREE.Group();
+    leftHinge.position.set(doorWidth, doorHeight / 2, 0);
 
-const leftDoor = new THREE.Mesh(
-    leftDoorGeometry,
-    doorMaterial
-);
+    const leftDoor = new THREE.Mesh(doorGeometry, doorMaterial);
+    leftDoor.position.set(-doorWidth / 2, 0, -doorDepth / 2);
+    leftHinge.add(leftDoor);
 
-leftDoor.position.set(
-    -doorWidth / 2,
-    0,
-    - doorDepth / 2
-);
+    const rightHinge = new THREE.Group();
+    rightHinge.position.set(-doorWidth, doorHeight / 2, 0);
 
-leftHinge.add(leftDoor);
-scene.add(leftHinge);
-walls.push(leftHinge);
+    const rightDoor = new THREE.Mesh(doorGeometry, doorMaterial);
+    rightDoor.position.set(doorWidth / 2, 0, -doorDepth / 2);
+    rightHinge.add(rightDoor);
 
-// Right door
-const rightDoorGeometry = doorGeometry;
+    doorSet.add(leftHinge, rightHinge);
+    scene.add(doorSet);
+    walls.push(doorSet);
 
-const rightDoor = new THREE.Mesh(
-    rightDoorGeometry,
-    doorMaterial
-);
+    const result = { doorSet, leftHinge, rightHinge, target: 0 };
+    doorSets.push(result);
+    return result;
+}
 
-const rightHinge = new THREE.Group();
-
-rightHinge.position.set(
-    doorPositionX - doorWidth,
-    doorHeight / 2,
-    doorPositionY
-
-);
-
-rightDoor.position.set(
-    doorWidth / 2,
-    0,
-    - doorDepth / 2
-);
-
-rightHinge.add(rightDoor);
-scene.add(rightHinge);
-walls.push(rightHinge);
+createDoorSet(new THREE.Vector3(0, 0, -100));
 
 const doorDetectionDistance = 30;
-let doorTarget = 0;
 
 function checkDoorDistance() {
-
-    const doorPosition = new THREE.Vector3();
-
-    // Get the door's position in world coordinates
-    leftHinge.getWorldPosition(doorPosition);
-
-    // Calculate distance between camera and door
-    const distance = camera.position.distanceTo(doorPosition);
-
-    if (distance < doorDetectionDistance) {
-        openDoors();
-    } else {
-        closeDoors();
+    for (const doorSet of doorSets) {
+        const doorPosition = new THREE.Vector3();
+        doorSet.doorSet.getWorldPosition(doorPosition);
+        const distance = camera.position.distanceTo(doorPosition);
+        doorSet.target = distance < doorDetectionDistance ? Math.PI / 2 : 0;
     }
 }
 
@@ -517,20 +484,25 @@ animate();
 
 
 function openDoors() {
-    doorTarget = Math.PI / 2;
+    for (const doorSet of doorSets) {
+        doorSet.target = Math.PI / 2;
+    }
 }
 
 function closeDoors() {
-    doorTarget = 0;
+    for (const doorSet of doorSets) {
+        doorSet.target = 0;
+    }
 }
 
 function animateDoors() {
+    for (const doorSet of doorSets) {
+        doorSet.leftHinge.rotation.y +=
+            (-doorSet.target - doorSet.leftHinge.rotation.y) * 0.1;
 
-    leftHinge.rotation.y +=
-        (-doorTarget - leftHinge.rotation.y) * 0.1;
-
-    rightHinge.rotation.y +=
-        (doorTarget - rightHinge.rotation.y) * 0.1;
+        doorSet.rightHinge.rotation.y +=
+            (doorSet.target - doorSet.rightHinge.rotation.y) * 0.1;
+    }
 }
 
 //
@@ -578,16 +550,29 @@ createStair(39.5, 40, 40, 0, 0, 67.5, 0, 24);
 
 //create rooms
 //
-var roomSideWallGeometry = new THREE.BoxGeometry(15, 40, 200);
+var roomSideWallGeometry = new THREE.BoxGeometry(15, 40, 90);
 var roomSideWallRight = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
-roomSideWallRight.position.set(27.25, roomSideWallGeometry.parameters.height / 2, 0);
+roomSideWallRight.position.set(27.25, roomSideWallGeometry.parameters.height / 2, -55);
 scene.add(roomSideWallRight);
 walls.push(roomSideWallRight);
 
+var roomSideWallRightBack = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallRightBack.position.set(27.25, roomSideWallGeometry.parameters.height / 2, 55);
+scene.add(roomSideWallRightBack);
+walls.push(roomSideWallRightBack);
+
 var roomSideWallLeft = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
-roomSideWallLeft.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, 0);
+roomSideWallLeft.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, -55);
 scene.add(roomSideWallLeft);
 walls.push(roomSideWallLeft);
+
+var roomSideWallLeftBack = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallLeftBack.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, 55);
+scene.add(roomSideWallLeftBack);
+walls.push(roomSideWallLeftBack);
+
+createDoorSet(new THREE.Vector3(27.25, 0, 0), -Math.PI / 2);
+createDoorSet(new THREE.Vector3(-27.25, 0, 0), Math.PI / 2);
 
 var roomCeilingGeometry = new THREE.BoxGeometry(75, 10, 200);
 var roomCeilingRight = new THREE.Mesh(roomCeilingGeometry, castleMaterial2);
