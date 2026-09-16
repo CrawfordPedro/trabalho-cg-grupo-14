@@ -797,21 +797,31 @@ let moveRight = false;
 let moveUp = false;
 let moveDown = false;
 
-window.addEventListener('keydown', (event) => movementControls(event.keyCode, true));
+window.addEventListener('keydown', (event) => {
+    movementControls(event.keyCode, true);
+
+    if (event.keyCode >= 37 && event.keyCode <= 40) {
+        event.preventDefault();
+    }
+});
 window.addEventListener('keyup', (event) => movementControls(event.keyCode, false));
 
 function movementControls(key, value) {
     switch (key) {
         case 87: // W
+        case 38: // Seta para cima
             moveForward = value;
             break;
         case 83: // S
+        case 40: // Seta para baixo
             moveBackward = value;
             break;
         case 65: // A
+        case 37: // Seta para esquerda
             moveLeft = value;
             break;
         case 68: // D
+        case 39: // Seta para direita
             moveRight = value;
             break;
         // case 32:
