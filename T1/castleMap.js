@@ -14,6 +14,7 @@ import {
 
 let scene, renderer, material, light, orbit; // Initial variables
 const walls = [];
+const ramps = [];
 let cameraMode = "firstPerson"; // "firstPerson" ou "orbit"
 
 
@@ -25,7 +26,7 @@ light = initDefaultBasicLight(scene); // Create a basic light to illuminate the 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.set(-5, 2, -5);
 camera.lookAt(new THREE.Vector3(0, 2, 0));
-const raycaster = new THREE.Raycaster( new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
+const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
 
 // Listen window size changes
 window.addEventListener('resize', function () { onWindowResize(camera, renderer) }, false);
@@ -247,7 +248,8 @@ createDoorSet(new THREE.Vector3(0, 0, -100));
 const doorDetectionDistance = 30;
 
 function checkDoorDistance() {
-    if(cameraMode !== "firstPerson") return;
+    if (cameraMode !== "firstPerson") return;
+
     for (const doorSet of doorSets) {
         const doorPosition = new THREE.Vector3();
         doorSet.doorSet.getWorldPosition(doorPosition);
@@ -268,7 +270,8 @@ function animate() {
 animate();
 
 function animateDoors() {
-    if(cameraMode !== "firstPerson") return;
+    if (cameraMode !== "firstPerson") return;
+
     for (const doorSet of doorSets) {
         doorSet.leftHinge.rotation.y +=
             (-doorSet.target - doorSet.leftHinge.rotation.y) * 0.1;
@@ -315,6 +318,43 @@ function createStair(width, height, depth, positionX, positionY, positionZ, angl
         }
         scene.add(stairsStep);
     }
+
+    const rampWidth = angle == 90 || angle == 270 ? depth : width;
+    const rampDepth = angle == 90 || angle == 270 ? width + width / stepsQuantity : depth;
+    const rampVertices = new Float32Array([
+        -rampWidth / 2, 0, 0,
+        rampWidth / 2, 0, 0,
+        -rampWidth / 2, height, rampDepth,
+        rampWidth / 2, height, rampDepth
+    ]);
+    const rampGeometry = new THREE.BufferGeometry();
+    rampGeometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(rampVertices, 3)
+    );
+    rampGeometry.setIndex([
+        0, 1, 2,
+        1, 3, 2
+    ]);
+    rampGeometry.computeVertexNormals();
+
+    const ramp = new THREE.Mesh(rampGeometry, castleMaterial);
+    ramp.visible = false;
+    ramp.rotation.y = THREE.MathUtils.degToRad(angle);
+    ramp.rotation.x = Math.PI;
+
+    if (angle == 0 || angle == 360) {
+        ramp.position.set(positionX, positionY + height, positionZ + depth / 2 - depth / stepsQuantity);
+    } else if (angle == 90) {
+        ramp.position.set(positionX + width / 2, positionY + height / 2, positionZ);
+    } else if (angle == 180) {
+        ramp.position.set(positionX, positionY + height / 2, positionZ - depth / 2);
+    } else if (angle == 270) {
+        ramp.position.set(positionX - width / 2, positionY, positionZ);
+    }
+
+    scene.add(ramp);
+    ramps.push(ramp);
 }
 
 createStair(39.5, 40, 40, 0, 0, 67.5, 0, 24);
@@ -429,7 +469,7 @@ function createGun(geometry, material) {
     scene.add(camera);
 }
 
-const gunGeometry = new THREE.CylinderGeometry(0.3,0.3,6.0,32);
+const gunGeometry = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32);
 
 createGun(gunGeometry, material);
 
@@ -441,9 +481,9 @@ function createBullet(position, direction) {
 
     const bulletGeometry = new THREE.SphereGeometry(0.5, 8, 8);
 
-    const bulletMaterial = new THREE.MeshBasicMaterial({color: 0x000000});
+    const bulletMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
-    const bullet = new THREE.Mesh(bulletGeometry,bulletMaterial);
+    const bullet = new THREE.Mesh(bulletGeometry, bulletMaterial);
 
     bullet.position.copy(position);
     bullet.userData.direction = direction.clone();
@@ -481,7 +521,7 @@ function shoot() {
     // ==========================================
     //  Direção: arma -> alvo
     // ==========================================
-    const shotDirection = camera.getWorldDirection(cameraDirection); 
+    const shotDirection = camera.getWorldDirection(cameraDirection);
     shotDirection.y += 0.02;
     createBullet(pontaDaArmaPosition, shotDirection);
 }
@@ -760,6 +800,7 @@ function moveAnimate(delta) {
         raycaster.ray.origin.copy(controls.object.position);
         const isIntersectingGround = raycaster.intersectObjects([plane, castelGround]).length > 0;
         const isIntersectingWalls = raycaster.intersectObjects(walls).length > 0;
+        const isIntersectingRamp = raycaster.intersectObjects(ramps).length > 0;
 
         const forward = new THREE.Vector3();
         const right = new THREE.Vector3();
@@ -818,8 +859,8 @@ function moveAnimate(delta) {
             camera.position.y -= speed * delta;
         }
         //gravidade
-        if(!isIntersectingGround && !isIntersectingWalls && camera.position.y > 0.5){
-            camera.position.y -= speed/2 * delta;
+        if (!isIntersectingGround && !isIntersectingWalls && camera.position.y > 0.5) {
+            camera.position.y -= speed / 2 * delta;
         }
 
         // A posição do jogador é a posição da câmera
