@@ -14,7 +14,15 @@ import {
 
 let scene, renderer, material, light, orbit; // Initial variables
 const walls = [];
+
 const ramps = [];
+const stairs = [];
+const stairRaycaster = new THREE.Raycaster();
+const stairRayOrigin = new THREE.Vector3();
+
+const playerHeight = 2;
+
+
 let cameraMode = "firstPerson"; // "firstPerson" ou "orbit"
 
 
@@ -317,6 +325,8 @@ function createStair(width, height, depth, positionX, positionY, positionZ, angl
             stairsStep.position.set(positionX - (width / stepsQuantity * (i - 1) / 2), (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ);
         }
         scene.add(stairsStep);
+        stairs.push(stairsStep);
+
     }
 
     const rampWidth = angle == 90 || angle == 270 ? depth : width;
@@ -903,14 +913,28 @@ function moveAnimate(delta) {
         else if (moveDown) {
             camera.position.y -= speed * delta;
         }
-        //gravidade
-        if (!isIntersectingGround && !isIntersectingWalls && camera.position.y > 0.5) {
-            camera.position.y -= speed / 2 * delta;
+        // Gravidade e escadas
+        const groundHeight = getGroundHeight(camera.position);
+
+        if (groundHeight !== null) {
+
+            const targetHeight = groundHeight + playerHeight;
+
+            // Ajusta a altura do personagem para acompanhar
+            // os degraus e o chão
+            if (camera.position.y < targetHeight) {
+                camera.position.y = targetHeight;
+            } else if (camera.position.y > targetHeight + 0.1) {
+                camera.position.y -= speed / 2 * delta;
+            }
+
+        } else {
+
+            // Gravidade normal
+            if (camera.position.y > 0.5) {
+                camera.position.y -= speed / 2 * delta;
+            }
         }
-
-        // A posição do jogador é a posição da câmera
-        playerPosition.copy(camera.position);
-
     }
 }
 
@@ -931,4 +955,68 @@ function render() {
     }
     requestAnimationFrame(render);
     renderer.render(scene, camera);
+}
+
+
+
+//função para calcular a altura da rampa
+function getRampHeight(position) {
+
+    for (const ramp of ramps) {
+
+        // Converte a posição do jogador para o espaço local da rampa
+        const localPosition = ramp.worldToLocal(
+            position.clone()
+        );
+
+        // Verifica se o jogador está dentro dos limites da rampa
+        const width = 39.5 / 2;
+        const depth = 40 / 2;
+
+        if (
+            Math.abs(localPosition.x) <= width &&
+            Math.abs(localPosition.z) <= depth
+        ) {
+
+            // Calcula a altura proporcional à posição na rampa
+            const height = localPosition.z / depth;
+
+            return ramp.position.y + height;
+        }
+    }
+
+    return null;
+}
+
+//Essa função verifica se o personagem está sobre algum degrau e retorna a altura do topo dele.
+function getGroundHeight(position) {
+
+    // O raio começa bem acima do personagem
+    stairRayOrigin.set(
+        position.x,
+        position.y + 10,
+        position.z
+    );
+
+    stairRaycaster.set(
+        stairRayOrigin,
+        new THREE.Vector3(0, -1, 0)
+    );
+
+    stairRaycaster.far = 100;
+
+    // Verifica o chão e os degraus
+    const surfaces = [
+        plane,
+        castelGround,
+        ...stairs
+    ];
+
+    const intersections = stairRaycaster.intersectObjects(surfaces, false);
+
+    if (intersections.length > 0) {
+        return intersections[0].point.y;
+    }
+
+    return null;
 }
