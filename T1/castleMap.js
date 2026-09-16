@@ -551,25 +551,35 @@ createStair(39.5, 40, 40, 0, 0, 67.5, 0, 24);
 //create rooms
 //
 var roomSideWallGeometry = new THREE.BoxGeometry(15, 40, 90);
-var roomSideWallRight = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
-roomSideWallRight.position.set(27.25, roomSideWallGeometry.parameters.height / 2, -55);
-scene.add(roomSideWallRight);
-walls.push(roomSideWallRight);
+var roomSideWallRight1 = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallRight1.position.set(27.25, roomSideWallGeometry.parameters.height / 2, -55);
+scene.add(roomSideWallRight1);
+walls.push(roomSideWallRight1);
 
-var roomSideWallRightBack = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
-roomSideWallRightBack.position.set(27.25, roomSideWallGeometry.parameters.height / 2, 55);
-scene.add(roomSideWallRightBack);
-walls.push(roomSideWallRightBack);
+var roomSideWallRight2 = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallRight2.position.set(27.25, roomSideWallGeometry.parameters.height / 2, 55);
+scene.add(roomSideWallRight2);
+walls.push(roomSideWallRight2);
 
-var roomSideWallLeft = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
-roomSideWallLeft.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, -55);
-scene.add(roomSideWallLeft);
-walls.push(roomSideWallLeft);
+var roomSideWallRightTop = new THREE.Mesh(new THREE.BoxGeometry(15, 20, 20), castleMaterial2);
+roomSideWallRightTop.position.set(27.25, roomSideWallGeometry.parameters.height - 10, 0);
+scene.add(roomSideWallRightTop);
+walls.push(roomSideWallRightTop);
 
-var roomSideWallLeftBack = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
-roomSideWallLeftBack.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, 55);
-scene.add(roomSideWallLeftBack);
-walls.push(roomSideWallLeftBack);
+var roomSideWallLeft1 = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallLeft1.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, -55);
+scene.add(roomSideWallLeft1);
+walls.push(roomSideWallLeft1);
+
+var roomSideWallLeft2 = new THREE.Mesh(roomSideWallGeometry, castleMaterial2);
+roomSideWallLeft2.position.set(-27.25, roomSideWallGeometry.parameters.height / 2, 55);
+scene.add(roomSideWallLeft2);
+walls.push(roomSideWallLeft2);
+
+var roomSideWallLeftTop = new THREE.Mesh(new THREE.BoxGeometry(15, 20, 20), castleMaterial2);
+roomSideWallLeftTop.position.set(-27.25, roomSideWallGeometry.parameters.height - 10, 0);
+scene.add(roomSideWallLeftTop);
+walls.push(roomSideWallLeftTop);
 
 createDoorSet(new THREE.Vector3(27.25, 0, 0), -Math.PI / 2);
 createDoorSet(new THREE.Vector3(-27.25, 0, 0), Math.PI / 2);
