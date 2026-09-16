@@ -477,22 +477,27 @@ createGun(gunGeometry, material);
 const bullets = [];
 const bulletSpeed = 100;
 
+const bulletRaycaster = new THREE.Raycaster();
+const bulletDirection = new THREE.Vector3();
+
 function createBullet(position, direction) {
 
     const bulletGeometry = new THREE.SphereGeometry(0.5, 8, 8);
 
-    const bulletMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const bulletMaterial = new THREE.MeshBasicMaterial({
+        color: 0x000000
+    });
 
     const bullet = new THREE.Mesh(bulletGeometry, bulletMaterial);
 
     bullet.position.copy(position);
-    bullet.userData.direction = direction.clone();
+    bullet.userData.direction = direction.clone().normalize();
+    bullet.userData.active = true;
 
     scene.add(bullet);
 
     bullets.push(bullet);
 }
-
 
 //shoot
 window.addEventListener('click', shoot); renderer.domElement.addEventListener('click', function () {
@@ -532,13 +537,52 @@ function updateBullets(delta) {
 
         const bullet = bullets[i];
 
-        bullet.position.add(
-            bullet.userData.direction
-                .clone()
-                .multiplyScalar(bulletSpeed * delta)
+        if (!bullet.userData.active) {
+            continue;
+        }
+
+        bulletDirection.copy(bullet.userData.direction);
+
+        const movementDistance = bulletSpeed * delta;
+
+        // Verifica colisões no caminho que a bala percorrerá
+        bulletRaycaster.set(
+            bullet.position,
+            bulletDirection
         );
 
-        // Remove a bala depois de 1000 unidades
+        bulletRaycaster.far = movementDistance + 0.5;
+
+        const intersections = bulletRaycaster.intersectObjects(walls, true);
+
+        if (intersections.length > 0) {
+
+            const collision = intersections[0];
+
+            // Posiciona a bala no ponto da colisão
+            bullet.position.copy(collision.point);
+
+            // Remove a bala da cena
+            scene.remove(bullet);
+
+            // Libera os recursos utilizados pela bala
+            bullet.geometry.dispose();
+            bullet.material.dispose();
+
+            // Remove a bala do array
+            bullets.splice(i, 1);
+
+            // Passa para a próxima bala
+            continue;
+        }
+
+        // Move a bala caso não tenha colidido
+        bullet.position.addScaledVector(
+            bulletDirection,
+            movementDistance
+        );
+
+        // Remove a bala depois de percorrer 1000 unidades
         if (bullet.position.distanceTo(camera.position) > 1000) {
 
             scene.remove(bullet);
@@ -550,6 +594,7 @@ function updateBullets(delta) {
         }
     }
 }
+
 //end guns #peaceOnEarth
 
 //first person camera
