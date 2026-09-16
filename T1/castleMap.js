@@ -184,10 +184,9 @@ function shoot() {
     // 4. Direção: arma -> alvo
     // ==========================================
 
-    shotDirection
-        .subVectors(target, muzzlePosition)
-        .normalize();
 
+    shotDirection.subVectors(target, muzzlePosition).normalize(); 
+    shotDirection.y += 0.020;
     createBullet(muzzlePosition, shotDirection);
 
     // ==========================================
@@ -198,8 +197,6 @@ function shoot() {
         muzzlePosition,
         shotDirection
     );
-
-
 
     const shotIntersects =
         gunRaycaster.intersectObjects(
