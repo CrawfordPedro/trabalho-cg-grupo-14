@@ -105,6 +105,8 @@ function createBullet(position, direction) {
 //shoot
 window.addEventListener('click', shoot); renderer.domElement.addEventListener('click', function () {
 
+    if (gamePaused) return;
+
     // Se estiver em primeira pessoa e o Pointer Lock
     // ainda não estiver ativo, captura o mouse.
     if (cameraMode === "firstPerson" && !controls.isLocked) {
@@ -386,6 +388,7 @@ entranceStructure.position.set(
     -entranceStructureY
 );
 scene.add(entranceStructure);
+walls.push(entranceStructure);
 let entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
 entranceStructure.position.set(
@@ -394,6 +397,7 @@ entranceStructure.position.set(
     -(entranceStructureY - entranceStructureOffset)
 );
 scene.add(entranceStructure);
+walls.push(entranceStructure);
 
 entranceStructureX = 25;
 entranceStructureY = 120;
@@ -406,6 +410,7 @@ entranceStructure.position.set(
     -entranceStructureY
 );
 scene.add(entranceStructure);
+walls.push(entranceStructure);
 entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
 entranceStructure.position.set(
@@ -414,6 +419,7 @@ entranceStructure.position.set(
     -(entranceStructureY - entranceStructureOffset)
 );
 scene.add(entranceStructure);
+walls.push(entranceStructure);
 
 // Doors
 
@@ -449,6 +455,7 @@ leftDoor.position.set(
 
 leftHinge.add(leftDoor);
 scene.add(leftHinge);
+walls.push(leftHinge);
 
 // Right door
 const rightDoorGeometry = doorGeometry;
@@ -475,6 +482,7 @@ rightDoor.position.set(
 
 rightHinge.add(rightDoor);
 scene.add(rightHinge);
+walls.push(rightHinge);
 
 const doorDetectionDistance = 30;
 let doorTarget = 0;
@@ -547,6 +555,7 @@ function createStair(width, height, depth, positionY, positionZ, stepsQuantity) 
         stairsStep = new THREE.Mesh(stairStepGeometry, castleMaterial);
         stairsStep.position.set(0.0, (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ + (depth / stepsQuantity * (i - 1) / 2));
         scene.add(stairsStep);
+        walls.push(stairsStep);
     }
 }
 
@@ -602,6 +611,34 @@ orbit.dampingFactor = 0.08;
 
 const playerPosition = new THREE.Vector3(); //cria posição virtual do jogador
 const orbitTarget = new THREE.Vector3(); //ponto para onde a câmera orbital olha
+const firstPersonPosition = new THREE.Vector3();
+const firstPersonQuaternion = new THREE.Quaternion();
+const orbitOffset = new THREE.Vector3();
+const orbitDirection = new THREE.Vector3();
+const orbitRaycaster = new THREE.Raycaster();
+let orbitTheta = 0;
+let orbitPhi = Math.PI / 3;
+let orbitDistance = 15;
+
+function updateOrbitCamera() {
+    orbitOffset.setFromSphericalCoords(
+        orbitDistance,
+        orbitPhi,
+        orbitTheta
+    );
+
+    orbitDirection.copy(orbitOffset).normalize();
+    orbitRaycaster.set(orbitTarget, orbitDirection);
+
+    const collision = orbitRaycaster.intersectObjects(walls, true)[0];
+    const safeDistance = collision
+        ? Math.max(0.5, collision.distance - 0.5)
+        : orbitDistance;
+
+    camera.position.copy(orbitTarget)
+        .addScaledVector(orbitDirection, Math.min(orbitDistance, safeDistance));
+    camera.lookAt(orbitTarget);
+}
 
 //Função para a troca de câmera
 function toggleCamera() {
@@ -616,34 +653,35 @@ function toggleCamera() {
 function switchToOrbit() {
 
     cameraMode = "orbit";
+    renderer.domElement.style.cursor = "none";
+    document.body.style.cursor = "none";
 
     // Esconde a arma
     gun.visible = false;
 
-    // Guarda a posição do jogador
+    // Guarda o estado exato da câmera em primeira pessoa
+    firstPersonPosition.copy(camera.position);
+    firstPersonQuaternion.copy(camera.quaternion);
     playerPosition.copy(camera.position);
 
     // Define o centro da órbita
     orbitTarget.copy(playerPosition);
 
-    // Define o alvo do OrbitControls
+    // Define o centro da órbita
     orbit.target.copy(orbitTarget);
 
-    // Posiciona a câmera atrás/acima do jogador
-    camera.position.set(
-        playerPosition.x + 10,
-        playerPosition.y + 6,
-        playerPosition.z + 10
-    );
+    orbitOffset.set(10, 6, 10);
+    orbitDistance = orbitOffset.length();
+    orbitTheta = Math.atan2(orbitOffset.x, orbitOffset.z);
+    orbitPhi = Math.acos(orbitOffset.y / orbitDistance);
+    updateOrbitCamera();
 
-    // Ativa OrbitControls ANTES do update
-    orbit.enabled = true;
+    orbit.enabled = false;
+    controls.enabled = false;
 
-    orbit.update();
-
-    // Libera Pointer Lock
-    if (controls.isLocked) {
-        controls.unlock();
+    // Mantém o mouse preso no centro, mas deixa o controle manual da órbita
+    if (!controls.isLocked) {
+        controls.lock();
     }
 
     // Garante que o blocker não apareça
@@ -655,6 +693,9 @@ function switchToOrbit() {
 function switchToFirstPerson() {
 
     cameraMode = "firstPerson";
+    renderer.domElement.style.cursor = "auto";
+    document.body.style.cursor = "auto";
+    controls.enabled = true;
 
     // Desliga OrbitControls
     orbit.enabled = false;
@@ -662,30 +703,35 @@ function switchToFirstPerson() {
     // Arma volta
     gun.visible = true;
 
-    // Jogador continua na mesma posição
-    camera.position.copy(playerPosition);
+    camera.position.copy(firstPersonPosition);
+    camera.quaternion.copy(firstPersonQuaternion);
 
-    // Direção da câmera orbital
-    const direction = new THREE.Vector3();
-
-    direction.subVectors(
-        orbit.target,
-        camera.position
-    );
-
-    direction.y = 0;
-
-    if (direction.lengthSq() > 0) {
-
-        direction.normalize();
-
-        const lookAtPosition =
-            camera.position.clone().add(direction);
-
-        camera.lookAt(lookAtPosition);
-    }
+    blocker.style.display = "none";
+    controls.lock();
 
 }
+
+window.addEventListener("mousemove", (event) => {
+    if (cameraMode !== "orbit") return;
+
+    orbitTheta -= event.movementX * 0.005;
+    orbitPhi -= event.movementY * 0.005;
+    orbitPhi = THREE.MathUtils.clamp(orbitPhi, 0.15, Math.PI / 2 - 0.05);
+
+    updateOrbitCamera();
+});
+
+window.addEventListener("wheel", (event) => {
+    if (cameraMode !== "orbit" || gamePaused) return;
+
+    event.preventDefault();
+    orbitDistance = THREE.MathUtils.clamp(
+        orbitDistance + event.deltaY * 0.02,
+        orbit.minDistance,
+        orbit.maxDistance
+    );
+    updateOrbitCamera();
+}, { passive: false });
 //sincroniza a orientação da câmera com o PointerLockControls
 function syncPointerLockRotation() {
 
@@ -709,10 +755,34 @@ function syncPointerLockRotation() {
 
 const blocker = document.getElementById('blocker');
 const instructions = document.getElementById('instructions');
+let gamePaused = false;
 
 instructions.addEventListener('click', function () {
+    gamePaused = false;
+    blocker.style.display = 'none';
+    renderer.domElement.style.cursor = cameraMode === 'orbit' ? 'none' : 'auto';
+    document.body.style.cursor = cameraMode === 'orbit' ? 'none' : 'auto';
     controls.lock();
 }, false);
+
+window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+
+    gamePaused = true;
+    moveForward = false;
+    moveBackward = false;
+    moveLeft = false;
+    moveRight = false;
+    moveUp = false;
+    moveDown = false;
+    renderer.domElement.style.cursor = 'auto';
+    document.body.style.cursor = 'auto';
+    blocker.style.display = 'flex';
+
+    if (controls.isLocked) {
+        controls.unlock();
+    }
+});
 
 controls.addEventListener('lock', function () {
     blocker.style.display = 'none';
@@ -765,7 +835,7 @@ window.addEventListener("keydown", (event) => {
 //Animação e movimento para ambas as câmeras
 function moveAnimate(delta) {
 
-    const distance = speed * delta;
+    if (gamePaused) return;
 
     if (cameraMode === "firstPerson") {
 
@@ -842,78 +912,6 @@ function moveAnimate(delta) {
         // A posição do jogador é a posição da câmera
         playerPosition.copy(camera.position);
 
-    } else {
-
-        // ============================
-        // CÂMERA ORBITAL
-        // ============================
-
-        const forward = new THREE.Vector3();
-        const right = new THREE.Vector3();
-
-        // Direção para frente da câmera
-        camera.getWorldDirection(forward);
-
-        // Não queremos subir/descer quando apertamos W
-        forward.y = 0;
-        forward.normalize();
-
-        // Vetor lateral
-        right.crossVectors(
-            forward,
-            camera.up
-        ).normalize();
-
-        // W
-        if (moveForward) {
-
-            playerPosition.add(
-                forward.clone().multiplyScalar(distance)
-            );
-        }
-
-        // S
-        if (moveBackward) {
-
-            playerPosition.add(
-                forward.clone().multiplyScalar(-distance)
-            );
-        }
-
-        // D
-        if (moveRight) {
-
-            playerPosition.add(
-                right.clone().multiplyScalar(distance)
-            );
-        }
-
-        // A
-        if (moveLeft) {
-
-            playerPosition.add(
-                right.clone().multiplyScalar(-distance)
-            );
-        }
-
-        // Espaço
-        // if (moveUp && playerPosition.y <= 100) {
-        //     playerPosition.y += distance;
-        // }
-
-        // Shift
-        // if (moveDown) {
-        //     playerPosition.y -= distance;
-        // }
-
-        const movement = new THREE.Vector3()
-            .subVectors(playerPosition, orbitTarget);
-
-        camera.position.add(movement);
-
-        // Move o centro orbital junto
-        orbitTarget.copy(playerPosition);
-        orbit.target.copy(orbitTarget);
     }
 }
 
@@ -928,9 +926,10 @@ function render() {
 
     const delta = clock.getDelta();
 
-    moveAnimate(delta);
-
-    updateBullets(delta);
+    if (!gamePaused) {
+        moveAnimate(delta);
+        updateBullets(delta);
+    }
     requestAnimationFrame(render);
     renderer.render(scene, camera);
 }
