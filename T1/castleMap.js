@@ -592,7 +592,7 @@ function updateBullets(delta) {
 const controls = new PointerLockControls(camera, renderer.domElement);
 controls.pointerSpeed = 1.5;
 
-//orbit camera configuration
+//configuração da câmera orbital
 orbit = new OrbitControls(camera, renderer.domElement);
 
 orbit.enabled = false;
@@ -600,12 +600,10 @@ orbit.enabled = false;
 orbit.minDistance = 5;
 orbit.maxDistance = 50;
 
-// Mouse
 orbit.enableRotate = true;
 orbit.enableZoom = true;
 orbit.enablePan = false;
 
-// Suavização
 orbit.enableDamping = true;
 orbit.dampingFactor = 0.08;
 
@@ -636,28 +634,22 @@ function switchToOrbit() {
 
     // Desabilita os controles de primeira pessoa
     controls.enabled = false;
-
-    // Libera o mouse do PointerLockControls
+    
     if (controls.isLocked) {
         controls.unlock();
     }
 
     // Ativa os controles orbitais
     orbit.enabled = true;
-
-    // Define o centro da inspeção
     orbit.target.set(0, 30, 0);
 
     // Posiciona a câmera para observar o castelo
     camera.position.set(0, 10, -200);
 
-    // Atualiza os controles
     orbit.update();
 
-    // Oculta a interface de captura do mouse
     blocker.style.display = "none";
 
-    // Mostra o cursor normal
     renderer.domElement.style.cursor = "default";
     document.body.style.cursor = "default";
 }
