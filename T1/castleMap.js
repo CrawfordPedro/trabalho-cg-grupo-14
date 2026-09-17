@@ -615,8 +615,9 @@ function switchToOrbit() {
 
     cameraMode = "orbit";
 
-    // Esconde a arma
+    // Esconde a arma e a mira
     gun.visible = false;
+    crosshair.style.display = 'none';
 
     // Desabilita os controles de primeira pessoa
     controls.enabled = false;
@@ -653,6 +654,7 @@ function switchToFirstPerson() {
 
     // Mostra a arma
     gun.visible = true;
+    crosshair.style.display = 'block';
 
     // Restaura a posição da câmera
     camera.position.copy(firstPersonPosition);
@@ -703,6 +705,8 @@ orbit.dampingFactor = 0.08;
 
 const blocker = document.getElementById('blocker');
 const instructions = document.getElementById('instructions');
+const crosshair = document.getElementById('crosshair');
+
 let gamePaused = false;
 
 instructions.addEventListener('click', function () {
