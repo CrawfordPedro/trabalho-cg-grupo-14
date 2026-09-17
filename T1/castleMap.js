@@ -118,15 +118,6 @@ rightWall3.position.set(100.0, wallGeometry.parameters.height / 2, -65.0);
 scene.add(rightWall3);
 walls.push(rightWall3);
 
-// function createBBHelper(bb, color) {
-//     // Create a bounding box helper
-//     let helper = new THREE.Box3Helper(bb, color);
-//     scene.add(helper);
-//     return helper;
-// }
-//
-//end walls
-
 //create side structures
 //
 var sideStructureGeometry = new THREE.BoxGeometry(39.5, 90, 40);
@@ -618,36 +609,8 @@ orbit.enablePan = false;
 orbit.enableDamping = true;
 orbit.dampingFactor = 0.08;
 
-const playerPosition = new THREE.Vector3(); //cria posição virtual do jogador
-const orbitTarget = new THREE.Vector3(); //ponto para onde a câmera orbital olha
 const firstPersonPosition = new THREE.Vector3();
 const firstPersonQuaternion = new THREE.Quaternion();
-const orbitOffset = new THREE.Vector3();
-const orbitDirection = new THREE.Vector3();
-const orbitRaycaster = new THREE.Raycaster();
-let orbitTheta = 0;
-let orbitPhi = Math.PI / 3;
-let orbitDistance = 15;
-
-function updateOrbitCamera() {
-    orbitOffset.setFromSphericalCoords(
-        orbitDistance,
-        orbitPhi,
-        orbitTheta
-    );
-
-    orbitDirection.copy(orbitOffset).normalize();
-    orbitRaycaster.set(orbitTarget, orbitDirection);
-
-    const collision = orbitRaycaster.intersectObjects(walls, true)[0];
-    const safeDistance = collision
-        ? Math.max(0.5, collision.distance - 0.5)
-        : orbitDistance;
-
-    camera.position.copy(orbitTarget)
-        .addScaledVector(orbitDirection, Math.min(orbitDistance, safeDistance));
-    camera.lookAt(orbitTarget);
-}
 
 //Função para a troca de câmera
 function toggleCamera() {
@@ -659,88 +622,105 @@ function toggleCamera() {
 }
 
 //CAMERA ORBITAL
+
 function switchToOrbit() {
 
+    // Salva a posição e a rotação atuais da primeira pessoa
+    firstPersonPosition.copy(camera.position);
+    firstPersonQuaternion.copy(camera.quaternion);
+
     cameraMode = "orbit";
-    renderer.domElement.style.cursor = "none";
-    document.body.style.cursor = "none";
 
     // Esconde a arma
     gun.visible = false;
 
-    // Guarda o estado exato da câmera em primeira pessoa
-    firstPersonPosition.copy(camera.position);
-    firstPersonQuaternion.copy(camera.quaternion);
-    playerPosition.copy(camera.position);
-
-    // Define o centro da órbita
-    orbitTarget.copy(playerPosition);
-
-    // Define o centro da órbita
-    orbit.target.copy(orbitTarget);
-
-    orbitOffset.set(10, 6, 10);
-    orbitDistance = orbitOffset.length();
-    orbitTheta = Math.atan2(orbitOffset.x, orbitOffset.z);
-    orbitPhi = Math.acos(orbitOffset.y / orbitDistance);
-    updateOrbitCamera();
-
-    orbit.enabled = false;
+    // Desabilita os controles de primeira pessoa
     controls.enabled = false;
 
-    // Mantém o mouse preso no centro, mas deixa o controle manual da órbita
-    if (!controls.isLocked) {
-        controls.lock();
+    // Libera o mouse do PointerLockControls
+    if (controls.isLocked) {
+        controls.unlock();
     }
 
-    // Garante que o blocker não apareça
-    blocker.style.display = "none";
-}
+    // Ativa os controles orbitais
+    orbit.enabled = true;
 
+    // Define o centro da inspeção
+    orbit.target.set(0, 30, 0);
+
+    // Posiciona a câmera para observar o castelo
+    camera.position.set(0, 10, -200);
+
+    // Atualiza os controles
+    orbit.update();
+
+    // Oculta a interface de captura do mouse
+    blocker.style.display = "none";
+
+    // Mostra o cursor normal
+    renderer.domElement.style.cursor = "default";
+    document.body.style.cursor = "default";
+}
 
 //CAMERA PRIMEIRA PESSOA
 function switchToFirstPerson() {
 
     cameraMode = "firstPerson";
-    renderer.domElement.style.cursor = "auto";
-    document.body.style.cursor = "auto";
-    controls.enabled = true;
 
-    // Desliga OrbitControls
+    // Desabilita a câmera orbital
     orbit.enabled = false;
 
-    // Arma volta
+    // Ativa os controles de primeira pessoa
+    controls.enabled = true;
+
+    // Mostra a arma
     gun.visible = true;
 
+    // Restaura a posição da câmera
     camera.position.copy(firstPersonPosition);
+
+    // Restaura a rotação da câmera
     camera.quaternion.copy(firstPersonQuaternion);
 
+    // Esconde o bloqueador
     blocker.style.display = "none";
-    controls.lock();
 
+    // Captura o mouse novamente
+    controls.lock();
 }
 
-window.addEventListener("mousemove", (event) => {
-    if (cameraMode !== "orbit") return;
+// CONFIGURAÇÃO DA CÂMERA ORBITAL
 
-    orbitTheta -= event.movementX * 0.005;
-    orbitPhi -= event.movementY * 0.005;
-    orbitPhi = THREE.MathUtils.clamp(orbitPhi, 0.15, Math.PI / 2 - 0.05);
+orbit = new OrbitControls(camera, renderer.domElement);
 
-    updateOrbitCamera();
-});
+// Começa desabilitada porque o jogo inicia em primeira pessoa
+orbit.enabled = false;
 
-window.addEventListener("wheel", (event) => {
-    if (cameraMode !== "orbit" || gamePaused) return;
+// Ponto inicial que será inspecionado
+orbit.target.set(0, 30, 0);
 
-    event.preventDefault();
-    orbitDistance = THREE.MathUtils.clamp(
-        orbitDistance + event.deltaY * 0.02,
-        orbit.minDistance,
-        orbit.maxDistance
-    );
-    updateOrbitCamera();
-}, { passive: false });
+// Distância mínima e máxima da câmera em relação ao alvo
+orbit.minDistance = 10;
+orbit.maxDistance = 400;
+
+// Permite rotacionar com o botão esquerdo do mouse
+orbit.enableRotate = true;
+
+// Permite zoom com o scroll
+orbit.enableZoom = true;
+
+// Desabilita o deslocamento lateral (pan)
+orbit.enablePan = false;
+
+// Permite visualizar o mapa de cima
+orbit.maxPolarAngle = Math.PI;
+
+// Evita que a câmera atravesse o centro do alvo
+orbit.minPolarAngle = 0.1;
+
+// Suavização do movimento
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
 
 
 const blocker = document.getElementById('blocker');
@@ -907,9 +887,6 @@ function moveAnimate(delta) {
         if (!isIntersectingGround && !isIntersectingWalls && camera.position.y > 0.5) {
             camera.position.y -= speed / 2 * delta;
         }
-
-        // A posição do jogador é a posição da câmera
-        playerPosition.copy(camera.position);
 
     }
 }
