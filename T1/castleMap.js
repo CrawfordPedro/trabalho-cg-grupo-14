@@ -27,6 +27,7 @@ const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerH
 camera.position.set(-5, 2, -5);
 camera.lookAt(new THREE.Vector3(0, 2, 0));
 const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
+const rampRaycaster = new THREE.Raycaster();
 
 // Listen window size changes
 window.addEventListener('resize', function () { onWindowResize(camera, renderer) }, false);
@@ -231,7 +232,7 @@ function checkDoorDistance() {
         const doorPosition = new THREE.Vector3();
         doorSet.doorSet.getWorldPosition(doorPosition);
         const distance = camera.position.distanceTo(doorPosition);
-        doorSet.target = distance < doorDetectionDistance? THREE.MathUtils.degToRad(85) : 0;
+        doorSet.target = distance < doorDetectionDistance ? THREE.MathUtils.degToRad(85) : 0;
     }
 }
 
@@ -294,15 +295,24 @@ function createStair(width, height, depth, positionX, positionY, positionZ, angl
             stairsStep.position.set(positionX - (width / stepsQuantity * (i - 1) / 2), (positionY + (height * (i - 1) / stepsQuantity)) + (stairStepGeometry.parameters.height / 2), positionZ);
         }
         scene.add(stairsStep);
+        walls.push(stairsStep);
     }
 
     const rampWidth = angle == 90 || angle == 270 ? depth : width;
     const rampDepth = angle == 90 || angle == 270 ? width + width / stepsQuantity : depth;
+    const rampThickness = 0.5;
+    const rampNormalLength = Math.sqrt(rampDepth * rampDepth + height * height);
+    const thicknessOffsetY = rampThickness * rampDepth / rampNormalLength;
+    const thicknessOffsetZ = rampThickness * height / rampNormalLength;
     const rampVertices = new Float32Array([
         -rampWidth / 2, 0, 0,
         rampWidth / 2, 0, 0,
         -rampWidth / 2, height, rampDepth,
-        rampWidth / 2, height, rampDepth
+        rampWidth / 2, height, rampDepth,
+        -rampWidth / 2, thicknessOffsetY, -thicknessOffsetZ,
+        rampWidth / 2, thicknessOffsetY, -thicknessOffsetZ,
+        -rampWidth / 2, height + thicknessOffsetY, rampDepth - thicknessOffsetZ,
+        rampWidth / 2, height + thicknessOffsetY, rampDepth - thicknessOffsetZ
     ]);
     const rampGeometry = new THREE.BufferGeometry();
     rampGeometry.setAttribute(
@@ -311,23 +321,33 @@ function createStair(width, height, depth, positionX, positionY, positionZ, angl
     );
     rampGeometry.setIndex([
         0, 1, 2,
-        1, 3, 2
+        1, 3, 2,
+        4, 6, 5,
+        5, 6, 7,
+        0, 4, 1,
+        1, 4, 5,
+        1, 5, 3,
+        3, 5, 7,
+        3, 7, 2,
+        2, 7, 6,
+        2, 6, 0,
+        0, 6, 4
     ]);
     rampGeometry.computeVertexNormals();
 
     const ramp = new THREE.Mesh(rampGeometry, castleMaterial);
-    // ramp.visible = false;
+    ramp.visible = false;
     ramp.rotation.y = THREE.MathUtils.degToRad(angle);
     ramp.rotation.x = Math.PI;
 
     if (angle == 0 || angle == 360) {
-        ramp.position.set(positionX, positionY + height, positionZ + depth / 2 - depth / stepsQuantity);
+        ramp.position.set(positionX, positionY + height + 0.25, positionZ + depth / 2 - depth / stepsQuantity);
     } else if (angle == 90) {
-        ramp.position.set(positionX + width / 2, positionY + height / 2, positionZ);
+        ramp.position.set(positionX + width / 2 - width / stepsQuantity, positionY + height + 0.25, positionZ);
     } else if (angle == 180) {
-        ramp.position.set(positionX, positionY + height / 2, positionZ - depth / 2);
+        ramp.position.set(positionX, positionY + height + 0.25, positionZ - depth / 2 + depth / stepsQuantity);
     } else if (angle == 270) {
-        ramp.position.set(positionX - width / 2, positionY, positionZ);
+        ramp.position.set(positionX - width / 2 + width / stepsQuantity, positionY + height + 0.25, positionZ);
     }
 
     scene.add(ramp);
@@ -621,7 +641,7 @@ function switchToOrbit() {
 
     // Desabilita os controles de primeira pessoa
     controls.enabled = false;
-    
+
     if (controls.isLocked) {
         controls.unlock();
     }
@@ -742,6 +762,8 @@ controls.addEventListener('lock', function () {
 
 const speed = 20;
 const collisionRadius = 1.5;
+const playerHeight = 2;
+const maxRampStep = 2.5;
 let moveForward = false;
 let moveBackward = false;
 let moveLeft = false;
@@ -785,6 +807,16 @@ function movementControls(key, value) {
     }
 }
 
+function getRampHeight(position) {
+    rampRaycaster.set(
+        new THREE.Vector3(position.x, 100, position.z),
+        new THREE.Vector3(0, -1, 0)
+    );
+
+    const rampHit = rampRaycaster.intersectObjects(ramps, false)[0];
+    return rampHit ? rampHit.point.y : null;
+}
+
 //Cria tecla pra trocar de câmera
 window.addEventListener("keydown", (event) => {
 
@@ -807,7 +839,6 @@ function moveAnimate(delta) {
         raycaster.ray.origin.copy(controls.object.position);
         const isIntersectingGround = raycaster.intersectObjects([plane, castelGround]).length > 0;
         const isIntersectingWalls = raycaster.intersectObjects(walls).length > 0;
-        const isIntersectingRamp = raycaster.intersectObjects(ramps).length > 0;
 
         const forward = new THREE.Vector3();
         const right = new THREE.Vector3();
@@ -858,6 +889,15 @@ function moveAnimate(delta) {
                 }
             }
         }
+
+        const rampHeight = getRampHeight(camera.position);
+        const isOnRamp = rampHeight !== null &&
+            Math.abs(rampHeight + playerHeight - camera.position.y) <= maxRampStep;
+        if (isOnRamp) {
+            const desiredHeight = rampHeight + playerHeight;
+            camera.position.y = desiredHeight;
+        }
+
         //impede ao infinito e além
         if (moveUp && camera.position.y <= 100) {
             camera.position.y += speed * delta;
@@ -866,8 +906,8 @@ function moveAnimate(delta) {
             camera.position.y -= speed * delta;
         }
         //gravidade
-        if (!isIntersectingGround && !isIntersectingWalls && camera.position.y > 0.5) {
-            camera.position.y -= speed / 2 * delta;
+        if (!isIntersectingGround && !isIntersectingWalls && !isOnRamp && camera.position.y > 0.5) {
+            camera.position.y -= speed * delta;
         }
 
     }
