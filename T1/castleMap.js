@@ -46,6 +46,49 @@ scene.add(plane);
 var castleMaterial = setDefaultMaterial("gray");
 var castleMaterial2 = setDefaultMaterial("lightgray");
 
+function createWallTeeth(position, length, wallDepth, wallTop, rotationY = 0, teethQuantity = null, depthSide = 1) {
+    const toothWidth = 8;
+    const toothHeight = 8;
+    const toothDepth = wallDepth / 2;
+    const depthOffset = wallDepth / 4;
+    const gap = 8;
+    const quantity = teethQuantity ?? Math.max(1, Math.floor(length / (toothWidth + gap)));
+    const toothGeometry = new THREE.BoxGeometry(toothWidth, toothHeight, toothDepth);
+
+    for (let i = 0; i < quantity; i++) {
+        const offset = (i - (quantity - 1) / 2) * (length / quantity);
+        const tooth = new THREE.Mesh(toothGeometry, castleMaterial2);
+        tooth.position.set(
+            position.x + Math.cos(rotationY) * offset + Math.sin(rotationY) * depthOffset * depthSide,
+            wallTop + toothHeight / 2,
+            position.z - Math.sin(rotationY) * offset + Math.cos(rotationY) * depthOffset * depthSide
+        );
+        tooth.rotation.y = rotationY;
+        scene.add(tooth);
+        walls.push(tooth);
+    }
+}
+
+function createTowerTeeth(position, radius, towerTop, teethQuantity = 12) {
+    const toothWidth = 7;
+    const toothHeight = 8;
+    const toothDepth = 8;
+    const toothGeometry = new THREE.BoxGeometry(toothWidth, toothHeight, toothDepth);
+
+    for (let i = 0; i < teethQuantity; i++) {
+        const angle = (i / teethQuantity) * Math.PI * 2;
+        const tooth = new THREE.Mesh(toothGeometry, castleMaterial);
+        tooth.position.set(
+            position.x + Math.cos(angle) * radius,
+            towerTop + toothHeight / 2,
+            position.z + Math.sin(angle) * radius
+        );
+        tooth.rotation.y = Math.PI / 2 - angle;
+        scene.add(tooth);
+        walls.push(tooth);
+    }
+}
+
 // create towers
 //
 var towerGeometry = new THREE.CylinderGeometry(25, 25, 90, 32);
@@ -53,21 +96,25 @@ var tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(100.0, towerGeometry.parameters.height / 2, 100.0);
 scene.add(tower);
 walls.push(tower);
+createTowerTeeth(tower.position, towerGeometry.parameters.radiusTop, towerGeometry.parameters.height);
 
 tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(-100.0, towerGeometry.parameters.height / 2, 100.0);
 scene.add(tower);
 walls.push(tower);
+createTowerTeeth(tower.position, towerGeometry.parameters.radiusTop, towerGeometry.parameters.height);
 
 tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(100.0, towerGeometry.parameters.height / 2, -100.0);
 scene.add(tower);
 walls.push(tower);
+createTowerTeeth(tower.position, towerGeometry.parameters.radiusTop, towerGeometry.parameters.height);
 
 tower = new THREE.Mesh(towerGeometry, castleMaterial);
 tower.position.set(-100.0, towerGeometry.parameters.height / 2, -100.0);
 scene.add(tower);
 walls.push(tower);
+createTowerTeeth(tower.position, towerGeometry.parameters.radiusTop, towerGeometry.parameters.height);
 //
 //end towers
 
@@ -82,16 +129,19 @@ let backWall = new THREE.Mesh(wallGeometry, castleMaterial2);
 backWall.position.set(0.0, wallGeometry.parameters.height / 2, 100.0);
 scene.add(backWall);
 walls.push(backWall);
+createWallTeeth(backWall.position, wallGeometry.parameters.width, wallGeometry.parameters.depth, wallGeometry.parameters.height);
 
 let frontWallGeometry = new THREE.BoxGeometry(80, 60, 25);
 let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallLeft.position.set(-50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallLeft);
 walls.push(frontWallLeft);
+createWallTeeth(frontWallLeft.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1);
 let frontWallRight = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallRight.position.set(50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallRight);
 walls.push(frontWallRight);
+createWallTeeth(frontWallRight.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1);
 
 let leftWalls = new THREE.Mesh(wallGeometry, castleMaterial2);
 leftWalls.rotation.y = Math.PI / 2;
@@ -100,24 +150,28 @@ leftWalls.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
 // let bbHelper1 = createBBHelper(bbWall, 'white')
 scene.add(leftWalls);
 walls.push(leftWalls);
+createWallTeeth(leftWalls.position, wallGeometry.parameters.width, wallGeometry.parameters.depth, wallGeometry.parameters.height, leftWalls.rotation.y, null, -1);
 
 let rightWall = new THREE.Mesh(rightWallGeometry, castleMaterial2);
 rightWall.rotation.y = Math.PI / 2;
 rightWall.position.set(100.0, wallGeometry.parameters.height / 2, 50.0);
 scene.add(rightWall);
 walls.push(rightWall);
+createWallTeeth(rightWall.position, rightWallGeometry.parameters.width, rightWallGeometry.parameters.depth, rightWallGeometry.parameters.height, rightWall.rotation.y);
 
 let rightWall2 = new THREE.Mesh(rightWallGeometry2, castleMaterial2);
 rightWall2.rotation.y = Math.PI / 2;
 rightWall2.position.set(110.0, wallGeometry.parameters.height / 2, -40.0);
 scene.add(rightWall2);
 walls.push(rightWall2);
+createWallTeeth(rightWall2.position, rightWallGeometry2.parameters.width, rightWallGeometry2.parameters.depth, rightWallGeometry2.parameters.height, rightWall2.rotation.y);
 
 let rightWall3 = new THREE.Mesh(rightWallGeometry3, castleMaterial2);
 rightWall3.rotation.y = Math.PI / 2;
 rightWall3.position.set(100.0, wallGeometry.parameters.height / 2, -65.0);
 scene.add(rightWall3);
 walls.push(rightWall3);
+createWallTeeth(rightWall3.position, rightWallGeometry3.parameters.width, rightWallGeometry3.parameters.depth, rightWallGeometry3.parameters.height, rightWall3.rotation.y);
 
 //create side structures
 //
@@ -151,8 +205,6 @@ walls.push(frontStructure);
 
 //create entrance structures
 //
-let entranceStructureOffset = 2.5;
-
 var entranceStructureGeometry = new THREE.BoxGeometry(15, 50, 15);
 let entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
 entranceStructure.position.set(25, entranceStructureGeometry.parameters.height / 2, -120);
@@ -165,7 +217,6 @@ entranceStructure.position.set(27.5, entranceStructureGeometry2.parameters.heigh
 scene.add(entranceStructure);
 walls.push(entranceStructure);
 
-entranceStructureOffset = 2.5;
 entranceStructureGeometry = new THREE.BoxGeometry(15, 50, 15);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
 entranceStructure.position.set(-25, entranceStructureGeometry.parameters.height / 2, -120);
@@ -179,9 +230,10 @@ scene.add(entranceStructure);
 walls.push(entranceStructure);
 
 entranceStructureGeometry = new THREE.BoxGeometry(15, 30, 15);
-//ERRADO
+//
+//end entrance structures
 
-// Doors
+//Doors
 
 const doorHeight = 20;
 const doorWidth = 10;
@@ -260,7 +312,7 @@ function animateDoors() {
 }
 
 //
-//end entrance structures
+//end doors
 
 //create exit structure
 //
