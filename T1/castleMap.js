@@ -46,7 +46,7 @@ scene.add(plane);
 var castleMaterial = setDefaultMaterial("gray");
 var castleMaterial2 = setDefaultMaterial("lightgray");
 
-function createWallTeeth(position, length, wallDepth, wallTop, rotationY = 0, teethQuantity = null, depthSide = 1) {
+function createWallTeeth(position, length, wallDepth, wallTop, rotationY = 0, teethQuantity = null, depthSide = 1, innerTeethToRemove = 0, innerToothAtPositiveEnd = true, longitudinalOffset = 0) {
     const toothWidth = 8;
     const toothHeight = 8;
     const toothDepth = wallDepth / 2;
@@ -56,7 +56,12 @@ function createWallTeeth(position, length, wallDepth, wallTop, rotationY = 0, te
     const toothGeometry = new THREE.BoxGeometry(toothWidth, toothHeight, toothDepth);
 
     for (let i = 0; i < quantity; i++) {
-        const offset = (i - (quantity - 1) / 2) * (length / quantity);
+        const isInnerTooth = innerToothAtPositiveEnd
+            ? i >= quantity - innerTeethToRemove
+            : i < innerTeethToRemove;
+        if (isInnerTooth) continue;
+
+        const offset = (i - (quantity - 1) / 2) * (length / quantity) + longitudinalOffset;
         const tooth = new THREE.Mesh(toothGeometry, castleMaterial2);
         tooth.position.set(
             position.x + Math.cos(rotationY) * offset + Math.sin(rotationY) * depthOffset * depthSide,
@@ -136,18 +141,17 @@ let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallLeft.position.set(-50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallLeft);
 walls.push(frontWallLeft);
-createWallTeeth(frontWallLeft.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1);
+createWallTeeth(frontWallLeft.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1, 2, true, 6);
+
 let frontWallRight = new THREE.Mesh(frontWallGeometry, castleMaterial2);
 frontWallRight.position.set(50.0, frontWallGeometry.parameters.height / 2, -100.0);
 scene.add(frontWallRight);
 walls.push(frontWallRight);
-createWallTeeth(frontWallRight.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1);
+createWallTeeth(frontWallRight.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1, 2, false, -6);
 
 let leftWalls = new THREE.Mesh(wallGeometry, castleMaterial2);
 leftWalls.rotation.y = Math.PI / 2;
 leftWalls.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
-// let bbWall = new THREE.Box3().setFromObject(leftWalls);
-// let bbHelper1 = createBBHelper(bbWall, 'white')
 scene.add(leftWalls);
 walls.push(leftWalls);
 createWallTeeth(leftWalls.position, wallGeometry.parameters.width, wallGeometry.parameters.depth, wallGeometry.parameters.height, leftWalls.rotation.y, null, -1);
@@ -205,31 +209,41 @@ walls.push(frontStructure);
 
 //create entrance structures
 //
-var entranceStructureGeometry = new THREE.BoxGeometry(15, 50, 15);
+var entranceStructureGeometry = new THREE.BoxGeometry(15, 90, 15);
 let entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
-entranceStructure.position.set(25, entranceStructureGeometry.parameters.height / 2, -120);
+entranceStructure.position.set(17.5, entranceStructureGeometry.parameters.height / 2, -120);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
 
-let entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
+let entranceStructureGeometry2 = new THREE.BoxGeometry(20, 90, 10);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
-entranceStructure.position.set(27.5, entranceStructureGeometry2.parameters.height / 2, -117.5);
+entranceStructure.position.set(20, entranceStructureGeometry2.parameters.height / 2, -117.5);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
 
-entranceStructureGeometry = new THREE.BoxGeometry(15, 50, 15);
+entranceStructureGeometry = new THREE.BoxGeometry(15, 90, 15);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
-entranceStructure.position.set(-25, entranceStructureGeometry.parameters.height / 2, -120);
+entranceStructure.position.set(-17.5, entranceStructureGeometry.parameters.height / 2, -120);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
 
-entranceStructureGeometry2 = new THREE.BoxGeometry(20, 50, 10);
+entranceStructureGeometry2 = new THREE.BoxGeometry(20, 90, 10);
 entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
-entranceStructure.position.set(-27.5, entranceStructureGeometry2.parameters.height / 2, -117.5);
+entranceStructure.position.set(-20, entranceStructureGeometry2.parameters.height / 2, -117.5);
 scene.add(entranceStructure);
 walls.push(entranceStructure);
 
-entranceStructureGeometry = new THREE.BoxGeometry(15, 30, 15);
+entranceStructureGeometry = new THREE.BoxGeometry(40, 70, 15);
+entranceStructure = new THREE.Mesh(entranceStructureGeometry, castleMaterial);
+entranceStructure.position.set(0, entranceStructureGeometry.parameters.height / 2 + 20, -120);
+scene.add(entranceStructure);
+walls.push(entranceStructure);
+
+entranceStructureGeometry2 = new THREE.BoxGeometry(70, 30, 25);
+entranceStructure = new THREE.Mesh(entranceStructureGeometry2, castleMaterial);
+entranceStructure.position.set(0, entranceStructureGeometry2.parameters.height / 2 + 60, -100);
+scene.add(entranceStructure);
+walls.push(entranceStructure);
 //
 //end entrance structures
 
@@ -316,10 +330,22 @@ function animateDoors() {
 
 //create exit structure
 //
-var exitStructureGeometry = new THREE.BoxGeometry(40, 90, 10);
+var exitStructureGeometry = new THREE.BoxGeometry(39.5, 70, 10);
 var exitStructure = new THREE.Mesh(exitStructureGeometry, castleMaterial);
-exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2, -82.5);
-// scene.add(exitStructure);
+exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2 + 20, -82.5);
+scene.add(exitStructure);
+
+var pilarStructureGeometry = new THREE.BoxGeometry(10, 20, 10);
+var pilarStructure = new THREE.Mesh(pilarStructureGeometry, castleMaterial);
+pilarStructure.position.set(-15, pilarStructureGeometry.parameters.height / 2, -82.5);
+scene.add(pilarStructure);
+walls.push(pilarStructure);
+
+pilarStructureGeometry = new THREE.BoxGeometry(10, 20, 10);
+pilarStructure = new THREE.Mesh(pilarStructureGeometry, castleMaterial);
+pilarStructure.position.set(15, pilarStructureGeometry.parameters.height / 2, -82.5);
+scene.add(pilarStructure);
+walls.push(pilarStructure);
 //
 //end exit structure
 
@@ -494,8 +520,6 @@ scene.add(externalGround2);
 let gun;
 let pontaDaArma;
 
-const gunRaycaster = new THREE.Raycaster();
-
 const cameraDirection = new THREE.Vector3();
 const pontaDaArmaPosition = new THREE.Vector3();
 
@@ -650,21 +674,6 @@ function updateBullets(delta) {
 const controls = new PointerLockControls(camera, renderer.domElement);
 controls.pointerSpeed = 1.5;
 
-//configuração da câmera orbital
-orbit = new OrbitControls(camera, renderer.domElement);
-
-orbit.enabled = false;
-
-orbit.minDistance = 5;
-orbit.maxDistance = 50;
-
-orbit.enableRotate = true;
-orbit.enableZoom = true;
-orbit.enablePan = false;
-
-orbit.enableDamping = true;
-orbit.dampingFactor = 0.08;
-
 const firstPersonPosition = new THREE.Vector3();
 const firstPersonQuaternion = new THREE.Quaternion();
 
@@ -797,8 +806,6 @@ window.addEventListener('keydown', (event) => {
     moveBackward = false;
     moveLeft = false;
     moveRight = false;
-    moveUp = false;
-    moveDown = false;
     renderer.domElement.style.cursor = 'auto';
     document.body.style.cursor = 'auto';
     blocker.style.display = 'flex';
@@ -820,8 +827,6 @@ let moveForward = false;
 let moveBackward = false;
 let moveLeft = false;
 let moveRight = false;
-let moveUp = false;
-let moveDown = false;
 
 window.addEventListener('keydown', (event) => {
     movementControls(event.keyCode, true);
@@ -849,12 +854,6 @@ function movementControls(key, value) {
         case 68: // D
         case 39: // Seta para direita
             moveRight = value;
-            break;
-        case 32:
-            moveUp = value;
-            break;
-        case 16:
-            moveDown = value;
             break;
     }
 }
@@ -950,13 +949,6 @@ function moveAnimate(delta) {
             camera.position.y = desiredHeight;
         }
 
-        //impede ao infinito e além
-        if (moveUp && camera.position.y <= 100) {
-            camera.position.y += speed * delta;
-        }
-        else if (moveDown) {
-            camera.position.y -= speed * delta;
-        }
         //gravidade
         if (!isIntersectingGround && !isIntersectingWalls && !isOnRamp && camera.position.y > 0.5) {
             camera.position.y -= speed * delta;
