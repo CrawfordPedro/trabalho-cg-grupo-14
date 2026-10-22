@@ -819,7 +819,7 @@ controls.addEventListener('lock', function () {
     blocker.style.display = 'none';
 });
 
-const speed = 20;
+var speed = 20;
 const collisionRadius = 1.5;
 const playerHeight = 2;
 const maxRampStep = 2.5;
@@ -950,8 +950,12 @@ function moveAnimate(delta) {
         }
 
         //gravidade
-        if (!isIntersectingGround && !isIntersectingWalls && !isOnRamp && camera.position.y > 0.5) {
+        if (!isIntersectingGround && !isIntersectingWalls && !isOnRamp && camera.position.y > 2.5) {
             camera.position.y -= speed * delta;
+            speed += speed * delta * 1.5;
+        }
+        else {
+            speed = 20;
         }
 
     }
