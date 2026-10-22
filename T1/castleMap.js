@@ -23,10 +23,12 @@ renderer = initRenderer();    // Init a basic renderer
 material = setDefaultMaterial(); // create a basic material
 light = initDefaultBasicLight(scene); // Create a basic light to illuminate the scene
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(-5, 2, -5);
-camera.lookAt(new THREE.Vector3(0, 2, 0));
-const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, 2);
+const playerHeight = 5;
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1000);
+camera.position.set(-5, playerHeight, -5);
+camera.lookAt(new THREE.Vector3(0, playerHeight, 0));
+const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, playerHeight);
 const rampRaycaster = new THREE.Raycaster();
 
 // Listen window size changes
@@ -821,7 +823,6 @@ controls.addEventListener('lock', function () {
 
 var speed = 20;
 const collisionRadius = 1.5;
-const playerHeight = 2;
 const maxRampStep = 2.5;
 let moveForward = false;
 let moveBackward = false;
