@@ -27,7 +27,8 @@ const player = createPlayer({
     walls: castle.walls,
     ramps: castle.ramps,
     plane: castle.plane,
-    castelGround: castle.castelGround,
+    castleGround: castle.castleGround,
+    bridge: castle.bridge,
     updateDoors: castle.updateDoors
 });
 

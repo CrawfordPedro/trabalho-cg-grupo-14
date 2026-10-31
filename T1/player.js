@@ -13,7 +13,8 @@ export function createPlayer({
     walls,
     ramps,
     plane,
-    castelGround,
+    castleGround,
+    bridge,
     updateDoors
 }) {
     const raycaster = new THREE.Raycaster(
@@ -221,7 +222,7 @@ export function createPlayer({
         orbit.enabled = true;
         orbit.target.set(0, 30 + CASTLE_GROUND_HEIGHT, 0);
 
-        // Posiciona a câmera para observar o castelo
+        // Posiciona a câmera para observar o castleo
         camera.position.set(0, 10 + CASTLE_GROUND_HEIGHT, -200);
 
         orbit.update();
@@ -397,7 +398,7 @@ export function createPlayer({
             // PRIMEIRA PESSOA
             // ============================
             raycaster.ray.origin.copy(controls.object.position);
-            const isIntersectingGround = raycaster.intersectObjects([plane, castelGround]).length > 0;
+            const isIntersectingGround = raycaster.intersectObjects([plane, castleGround, bridge]).length > 0;
             const isIntersectingWalls = raycaster.intersectObjects(walls).length > 0;
 
             const forward = new THREE.Vector3();
