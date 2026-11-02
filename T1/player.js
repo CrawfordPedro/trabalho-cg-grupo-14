@@ -136,7 +136,7 @@ export function createPlayer({
     const bulletRaycaster = new THREE.Raycaster();
     const bulletDirection = new THREE.Vector3();
 
-    function createBullet(position, direction) {
+    function createBullet(position, direction, origin) {
         // Cria o virote em vez de uma esfera
         const bullet = createBolt();
 
@@ -146,6 +146,9 @@ export function createPlayer({
         // Define a direção do disparo
         bullet.userData.direction = direction.clone().normalize();
         bullet.userData.active = true;
+        // Ponto de onde a colisão é testada no próximo quadro. Começa na câmera
+        // para acertar inimigos que estão entre a câmera e a ponta da besta
+        bullet.userData.previousPosition = origin.clone();
 
         // Orienta o virote na direção do movimento
         bullet.quaternion.setFromUnitVectors(
@@ -202,7 +205,7 @@ export function createPlayer({
     }
 
     //shoot
-    window.addEventListener('click', shoot); renderer.domElement.addEventListener('click', function () {
+    renderer.domElement.addEventListener('click', function () {
 
         if (gamePaused) return;
         // Se estiver em primeira pessoa e o Pointer Lock
@@ -231,7 +234,7 @@ export function createPlayer({
 
         shotDirection.y += 0.02;
 
-        createBullet(pontaDaArmaPosition, shotDirection);
+        createBullet(pontaDaArmaPosition, shotDirection, camera.position);
     }
 
     function updateBullets(delta) {
@@ -248,13 +251,18 @@ export function createPlayer({
 
             const movementDistance = bulletSpeed * delta;
 
-            // Verifica colisões no caminho que a bala percorrerá
+            // Verifica colisões no trecho entre a última posição testada
+            // e a posição que a bala terá no fim deste quadro
+            const previousPosition = bullet.userData.previousPosition;
+            const nextPosition = bullet.position.clone().addScaledVector(bulletDirection, movementDistance);
+            const segment = nextPosition.clone().sub(previousPosition);
+
             bulletRaycaster.set(
-                bullet.position,
-                bulletDirection
+                previousPosition,
+                segment.clone().normalize()
             );
 
-            bulletRaycaster.far = movementDistance + 0.5;
+            bulletRaycaster.far = segment.length() + 0.5;
 
             // Alvos: paredes e as partes dos inimigos ainda vivos
             const aliveEnemies = enemies.filter(enemy => !enemy.isDead());
@@ -295,10 +303,8 @@ export function createPlayer({
             }
 
             // Move a bala caso não tenha colidido
-            bullet.position.addScaledVector(
-                bulletDirection,
-                movementDistance
-            );
+            bullet.position.copy(nextPosition);
+            previousPosition.copy(nextPosition);
 
             // Remove a bala depois de percorrer 1000 unidades
             if (bullet.position.distanceTo(camera.position) > 1000) {
