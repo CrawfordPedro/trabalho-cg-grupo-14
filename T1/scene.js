@@ -75,11 +75,19 @@ const player = createPlayer({
 const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
 
 //inimigos: duas variações (vermelho com 3 de vida, azul com 5)
+// y é a altura do chão onde o inimigo nasce, relativa ao chão do castelo
+const WALL_TOP = 60;
 const enemySpawns = [
-    { x: 0, z: -60, type: ENEMY_TYPES.red },
-    { x: -15, z: -30, type: ENEMY_TYPES.blue },
-    { x: 15, z: -30, type: ENEMY_TYPES.red },
-    { x: 0, z: 20, type: ENEMY_TYPES.blue },
+    // em cima da muralha do fundo (passarela entre as ameias e o pátio)
+    { x: -70, y: WALL_TOP, z: 96, type: ENEMY_TYPES.red },
+    // sala da esquerda
+    // { x: -62, y: 0, z: -50, type: ENEMY_TYPES.red },
+    { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue },
+    // sala da direita (fora do piso circular do centro)
+    // { x: 67.5, y: 0, z: -50, type: ENEMY_TYPES.blue },
+    { x: 67.5, y: 0, z: 50, type: ENEMY_TYPES.red },
+    // na frente do castelo, sobre a ponte amarela
+    { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue },
 ];
 
 for (const spawn of enemySpawns) {
@@ -87,7 +95,7 @@ for (const spawn of enemySpawns) {
         scene,
         walls: castle.walls,
         grounds: [castle.plane, castle.castleGround, castle.bridge, ...castle.ramps, ...castle.walls],
-        position: new THREE.Vector3(spawn.x, 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
+        position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
         type: spawn.type,
         onDeath: (position) => keys.spawn(position)
     }));

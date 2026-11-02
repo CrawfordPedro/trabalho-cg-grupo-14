@@ -6,6 +6,7 @@ const enemySpeed = 12;
 const detectionRadius = 40;   // distância em que o inimigo começa a perseguir
 const stopDistance = 4;       // distância mínima até o jogador
 const maxStep = 1;            // altura máxima de degrau que o inimigo sobe sozinho
+const maxDrop = 2;            // altura máxima que o inimigo desce (evita cair das muralhas)
 const gravity = 30;
 const fadeDuration = 1.5;     // tempo (s) que o inimigo leva para sumir ao morrer
 const lightIntensity = 300;   // brilho da luz interna (decai com o quadrado da distância)
@@ -161,7 +162,17 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
 
             if (wallRaycaster.intersectObjects(walls, true).length > 0) return false;
         }
-        return true;
+
+        // Não anda para a beirada: precisa haver chão logo à frente
+        const reach = enemySize.x / 2 + distance;
+        rayOrigin.set(
+            enemy.position.x + direction.x * reach,
+            enemy.position.y + maxStep,
+            enemy.position.z + direction.z * reach
+        );
+        groundRaycaster.set(rayOrigin, down);
+        const groundAhead = groundRaycaster.intersectObjects(grounds, true)[0];
+        return groundAhead !== undefined && groundAhead.point.y >= enemy.position.y - maxDrop;
     }
 
     // Tenta andar no eixo X e no eixo Z separadamente,
