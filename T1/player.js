@@ -614,5 +614,10 @@ export function createPlayer({
         }
     }
 
-    return { update };
+    // O jogo está rodando em primeira pessoa (usado pelos inimigos)
+    function isActive() {
+        return !gamePaused && cameraMode === 'firstPerson';
+    }
+
+    return { update, isActive };
 }

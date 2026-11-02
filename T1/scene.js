@@ -5,6 +5,7 @@ import {
 } from '../libs/util/util.js';
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
+import { createEnemy } from './enemy.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -66,6 +67,14 @@ const player = createPlayer({
     updateDoors: castle.updateDoors
 });
 
+//inimigo
+const enemy = createEnemy({
+    scene,
+    walls: castle.walls,
+    grounds: [castle.plane, castle.castleGround, castle.bridge, ...castle.ramps, ...castle.walls],
+    position: new THREE.Vector3(0, 0.2 + CASTLE_GROUND_HEIGHT, -60)
+});
+
 scene.traverse((obj) => {
     if (obj.isMesh) {
         obj.castShadow = true;
@@ -78,7 +87,9 @@ render();
 
 function render() {
     clock.update();
-    player.update(clock.getDelta());
+    const delta = clock.getDelta();
+    player.update(delta);
+    if (player.isActive()) enemy.update(delta, camera.position);
     requestAnimationFrame(render);
     renderer.render(scene, camera);
 }
