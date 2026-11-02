@@ -498,6 +498,9 @@ export function createPlayer({
         camera.position.y = initialGround.point.y + playerHeight;
         isGrounded = true;
     }
+    camera.rotation.order = 'YXZ';
+    camera.rotation.x = 0;
+    camera.rotation.z = 0;
 
     let moveForward = false;
     let moveBackward = false;

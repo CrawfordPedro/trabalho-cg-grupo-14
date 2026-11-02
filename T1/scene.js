@@ -15,7 +15,7 @@ const material = new THREE.MeshLambertMaterial({ color: "rgb(255, 1, 1)" });
 //luz geral
 let ambientColor = "rgb(255, 255, 255)";
 let ambientLight = new THREE.AmbientLight(ambientColor, 0.3);
-    ambientLight.castShadow = false;
+ambientLight.castShadow = false;
 scene.add(ambientLight);
 //é dia?
 let dia = true;
@@ -51,7 +51,7 @@ window.addEventListener('keydown', (event) => {
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1000);
 camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
-camera.lookAt(new THREE.Vector3(0, 5.2 + CASTLE_GROUND_HEIGHT, 0));
+camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
 
 const castle = createCastle(scene);
