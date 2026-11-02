@@ -22,6 +22,8 @@ const keyMaterial = new THREE.MeshStandardMaterial({
 export function createKeys({ scene, counterElement }) {
     const keys = [];
     let collected = 0;
+    let collectedBeforeAllKeys = 0;
+    let allKeysEnabled = false;
     let time = 0;
     const toPlayer = new THREE.Vector3();
 
@@ -59,10 +61,22 @@ export function createKeys({ scene, counterElement }) {
             if (horizontalDistance < pickupRadius && verticalDistance < pickupHeight) {
                 scene.remove(key);
                 keys.splice(i, 1);
-                collected++;
+                if (!allKeysEnabled) collected++;
                 updateCounter();
             }
         }
+    }
+
+    function toggleAll(totalKeys) {
+        if (allKeysEnabled) {
+            collected = collectedBeforeAllKeys;
+        } else {
+            collectedBeforeAllKeys = collected;
+            collected = totalKeys;
+        }
+
+        allKeysEnabled = !allKeysEnabled;
+        updateCounter();
     }
 
     function getCount() {
@@ -77,12 +91,5 @@ export function createKeys({ scene, counterElement }) {
         return true;
     }
 
-    function collectAll() {
-        for (const key of keys) scene.remove(key);
-        collected += keys.length;
-        keys.length = 0;
-        updateCounter();
-    }
-
-    return { spawn, update, getCount, consume, collectAll };
+    return { spawn, update, getCount, consume, toggleAll };
 }
