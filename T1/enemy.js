@@ -245,16 +245,22 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         light.intensity = lightIntensity * opacity;
 
         if (opacity === 0) {
-            scene.remove(enemy);
-            light.dispose();
-            healthBarBackground.material.dispose();
-            healthBarFill.material.dispose();
-            // Geometria e texturas do modelo são compartilhadas: só liberamos os materiais
-            for (const material of modelMaterials) material.dispose();
-            body.geometry.dispose();
-            body.material.dispose();
-            removed = true;
+            remove();
         }
+    }
+
+    function remove() {
+        if (removed) return;
+
+        removed = true;
+        scene.remove(enemy);
+        light.dispose();
+        healthBarBackground.material.dispose();
+        healthBarFill.material.dispose();
+        // Geometria e texturas do modelo são compartilhadas: só liberamos os materiais
+        for (const material of modelMaterials) material.dispose();
+        body.geometry.dispose();
+        body.material.dispose();
     }
 
     function update(delta, playerPosition) {
@@ -281,5 +287,5 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         applyGravity(delta);
     }
 
-    return { object: enemy, hitboxes, update, hit, kill, isDead };
+    return { object: enemy, hitboxes, update, hit, kill, isDead, remove };
 }

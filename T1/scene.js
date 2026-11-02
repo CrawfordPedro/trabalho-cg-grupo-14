@@ -41,14 +41,6 @@ dayLight.visible = dia;
 nightLight.visible = !dia;
 scene.add(dayLight, nightLight);
 
-window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyH' || event.repeat) return;
-
-    dia = !dia;
-    dayLight.visible = dia;
-    nightLight.visible = !dia;
-});
-
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1000);
 camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
 camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
@@ -97,15 +89,37 @@ window.addEventListener('keydown', (event) => {
     keys.toggleAll(enemySpawns.length);
 });
 
-for (const spawn of enemySpawns) {
-    enemies.push(createEnemy({
-        scene,
-        walls: castle.walls,
-        grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
-        position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
-        type: spawn.type,
-        onDeath: (position) => keys.spawn(position)
-    }));
+function spawnEnemies() {
+    for (const spawn of enemySpawns) {
+        enemies.push(createEnemy({
+            scene,
+            walls: castle.walls,
+            grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
+            position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
+            type: spawn.type,
+            onDeath: (position) => keys.spawn(position)
+        }));
+    }
+}
+
+function removeEnemies() {
+    for (const enemy of enemies) enemy.remove();
+    enemies.length = 0;
+}
+
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyH' || event.repeat) return;
+
+    dia = !dia;
+    dayLight.visible = dia;
+    nightLight.visible = !dia;
+
+    if (dia) removeEnemies();
+    else spawnEnemies();
+});
+
+if (!dia) {
+    spawnEnemies();
 }
 
 scene.traverse((obj) => {
