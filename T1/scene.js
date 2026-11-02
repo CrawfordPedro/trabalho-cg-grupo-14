@@ -17,10 +17,10 @@ let ambientLight = new THREE.AmbientLight(ambientColor, 0.3);
     ambientLight.castShadow = false;
 scene.add(ambientLight);
 //é dia?
-let dia = false;
+let dia = true;
 //luz direcional dia
 if(dia){
-let lightPosition = new THREE.Vector3(150, 300, 0);
+let lightPosition = new THREE.Vector3(150, 500, 200);
 let lightColor = "rgb(255, 244, 220)";
 let directionalLight = new THREE.DirectionalLight(lightColor, 5.0);
     directionalLight.position.copy(lightPosition);
@@ -38,9 +38,9 @@ scene.add(directionalLight);
 }
 else{
 //luz direcional noite
-let moonLightPosition = new THREE.Vector3(150, 300, 0);
+let moonLightPosition = new THREE.Vector3(150, 500, 200);
 let moonLightColor = "rgb(61, 75, 79)";
-let directionalMoonLight = new THREE.DirectionalLight(moonLightColor, 5.0);
+let directionalMoonLight = new THREE.DirectionalLight(moonLightColor, 6.0);
     directionalMoonLight.position.copy(moonLightPosition);
     directionalMoonLight.castShadow = true;
     directionalMoonLight.shadow.intensity = 1;

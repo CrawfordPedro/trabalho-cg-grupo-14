@@ -68,7 +68,7 @@ export function createPlayer({
 
         const bulletGeometry = new THREE.SphereGeometry(0.5, 8, 8);
 
-        const bulletMaterial = new THREE.MeshBasicMaterial({
+        const bulletMaterial = new THREE.MeshLambertMaterial({
             color: 0x000000
         });
 
