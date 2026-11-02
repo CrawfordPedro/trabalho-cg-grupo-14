@@ -9,6 +9,8 @@ const gravity = 30;
 const fadeDuration = 1.5;     // tempo (s) que o inimigo leva para sumir ao morrer
 const lightIntensity = 300;   // brilho da luz interna (decai com o quadrado da distância)
 const lightDistance = 30;     // alcance da luz interna
+const healthBarWidth = 3;
+const healthBarHeight = 0.4;
 
 // Variações de inimigo: cada cor tem uma quantidade de vida diferente
 export const ENEMY_TYPES = {
@@ -46,12 +48,46 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     light.position.y = enemySize.y / 2;
     enemy.add(light);
 
+    // Barra de vida: sprites sempre ficam virados para a câmera
+    const healthBarBackground = new THREE.Sprite(
+        new THREE.SpriteMaterial({ color: "rgb(30, 30, 30)" })
+    );
+    healthBarBackground.scale.set(healthBarWidth + 0.15, healthBarHeight + 0.15, 1);
+    healthBarBackground.position.y = enemySize.y + 1;
+    healthBarBackground.renderOrder = 1;
+    enemy.add(healthBarBackground);
+
+    const healthBarFill = new THREE.Sprite(
+        new THREE.SpriteMaterial({ color: "rgb(40, 200, 40)" })
+    );
+    healthBarFill.position.y = enemySize.y + 1;
+    healthBarFill.renderOrder = 2; // desenhada por cima do fundo
+    enemy.add(healthBarFill);
+
     // Partes que podem ser atingidas pelos virotes
     const hitboxes = [body, face];
 
     let health = type.health;
     let fadeTime = 0;
     let removed = false;
+
+    const healthColor = new THREE.Color();
+    const fullHealthColor = new THREE.Color("rgb(40, 200, 40)");
+    const lowHealthColor = new THREE.Color("rgb(220, 30, 30)");
+
+    function updateHealthBar() {
+        const ratio = health / type.health;
+        healthBarFill.visible = ratio > 0;
+        if (ratio <= 0) return;
+
+        healthBarFill.scale.set(healthBarWidth * ratio, healthBarHeight, 1);
+        // Mantém a borda esquerda fixa: a âncora do sprite é relativa ao seu
+        // próprio tamanho, então ela se desloca conforme a barra encolhe
+        healthBarFill.center.set(0.5 / ratio, 0.5);
+        // Vai do verde ao vermelho conforme perde vida
+        healthBarFill.material.color.copy(healthColor.lerpColors(lowHealthColor, fullHealthColor, ratio));
+    }
+    updateHealthBar();
 
     const wallRaycaster = new THREE.Raycaster();
     const groundRaycaster = new THREE.Raycaster();
@@ -107,8 +143,10 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     function hit() {
         if (isDead()) return;
         health--;
+        updateHealthBar();
 
         if (isDead()) {
+            healthBarBackground.visible = false;
             // Prepara os materiais para a transição de opacidade
             enemy.traverse((child) => {
                 if (child.isMesh) {
@@ -133,6 +171,8 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         if (opacity === 0) {
             scene.remove(enemy);
             light.dispose();
+            healthBarBackground.material.dispose();
+            healthBarFill.material.dispose();
             enemy.traverse((child) => {
                 if (child.isMesh) {
                     child.geometry.dispose();
