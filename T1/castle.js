@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSG } from '../libs/other/CSGMesh.js';
-import { createGroundPlaneXZ, setDefaultMaterial } from '../libs/util/util.js';
+import { createGroundPlaneXZ} from '../libs/util/util.js';
 
 export const CASTLE_GROUND_HEIGHT = 10;
 
@@ -30,8 +30,8 @@ export function createCastle(scene) {
     scene.add(castleRoot);
 
     //castle materials
-    var castleMaterial = setDefaultMaterial("gray");
-    var castleMaterial2 = setDefaultMaterial("lightgray");
+    var castleMaterial = new THREE.MeshLambertMaterial({ color: "gray" });
+    var castleMaterial2 = new THREE.MeshLambertMaterial({ color: "rgb(177, 174, 174)" });
 
     function createWallMerlons(position, length, wallDepth, wallTop, rotationY = 0, merlonQuantity = null, depthSide = 1, innerMerlonsToRemove = 0, innerMerlonAtPositiveEnd = true, longitudinalOffset = 0, excludedOffsets = [], strictExcludedOffsets = []) {
         const quantity = merlonQuantity ?? Math.max(1, Math.floor(length / (8 + 8)));
@@ -338,7 +338,7 @@ export function createCastle(scene) {
 
     var doorGeometry = new THREE.BoxGeometry(10, 20, 2);
 
-    const doorMaterial = setDefaultMaterial("brown");
+    const doorMaterial = new THREE.MeshLambertMaterial({ color: "rgba(217, 66, 6, 0.78)" });
 
     const doorSets = [];
 
@@ -569,7 +569,7 @@ export function createCastle(scene) {
     //create grounds
     //
     var castleGroundGeometry = new THREE.BoxGeometry(210, CASTLE_GROUND_HEIGHT, 200);
-    var castleGroundMaterial = setDefaultMaterial("green");
+    var castleGroundMaterial = new THREE.MeshLambertMaterial({ color: "rgb(177, 174, 174)" });
     var castleGround = new THREE.Mesh(castleGroundGeometry, castleGroundMaterial);
     castleGround.position.set(0.0, 0.2 - CASTLE_GROUND_HEIGHT / 2, 0.0);
     castleRoot.add(castleGround);
@@ -587,7 +587,7 @@ export function createCastle(scene) {
     walls.push(externalGround2);
 
     const yellowBridgeGeometry = new THREE.BoxGeometry(20, 2.3, 135 + 70 * Math.cos(Math.PI / 8));
-    const yellowBridge = new THREE.Mesh(yellowBridgeGeometry, setDefaultMaterial("gold"));
+    const yellowBridge = new THREE.Mesh(yellowBridgeGeometry, new THREE.MeshLambertMaterial({ color: "rgb(255, 255, 0)" }));
     yellowBridge.position.set(0, 0.2 - 2.3 / 2, -100 - (135 + 70 * Math.cos(Math.PI / 8)) / 2);
     castleRoot.add(yellowBridge);
 
