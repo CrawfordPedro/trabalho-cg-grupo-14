@@ -17,42 +17,35 @@ let ambientLight = new THREE.AmbientLight(ambientColor, 0.3);
 scene.add(ambientLight);
 //é dia?
 let dia = true;
-//luz direcional dia
-if(dia){
-let lightPosition = new THREE.Vector3(150, 500, 200);
-let lightColor = "rgb(255, 244, 220)";
-let directionalLight = new THREE.DirectionalLight(lightColor, 5.0);
-    directionalLight.position.copy(lightPosition);
-    directionalLight.castShadow = true;
-    directionalLight.shadow.intensity = 0.35;
-    directionalLight.shadow.mapSize.set(2048, 2048);
-    directionalLight.shadow.camera.left = -300;
-    directionalLight.shadow.camera.right = 300;
-    directionalLight.shadow.camera.top = 300;
-    directionalLight.shadow.camera.bottom = -300;
-    directionalLight.shadow.camera.near = 0.5;
-    directionalLight.shadow.camera.far = 600;
-    directionalLight.shadow.camera.updateProjectionMatrix();
-scene.add(directionalLight);
+function createDirectionalLight(color, intensity, shadowIntensity) {
+    const light = new THREE.DirectionalLight(color, intensity);
+    light.position.set(150, 500, 200);
+    light.castShadow = true;
+    light.shadow.intensity = shadowIntensity;
+    light.shadow.mapSize.set(2048, 2048);
+    light.shadow.camera.left = -300;
+    light.shadow.camera.right = 300;
+    light.shadow.camera.top = 300;
+    light.shadow.camera.bottom = -300;
+    light.shadow.camera.near = 0.5;
+    light.shadow.camera.far = 600;
+    light.shadow.camera.updateProjectionMatrix();
+    return light;
 }
-else{
-//luz direcional noite
-let moonLightPosition = new THREE.Vector3(150, 500, 200);
-let moonLightColor = "rgb(61, 75, 79)";
-let directionalMoonLight = new THREE.DirectionalLight(moonLightColor, 6.0);
-    directionalMoonLight.position.copy(moonLightPosition);
-    directionalMoonLight.castShadow = true;
-    directionalMoonLight.shadow.intensity = 1;
-    directionalMoonLight.shadow.mapSize.set(2048, 2048);
-    directionalMoonLight.shadow.camera.left = -300;
-    directionalMoonLight.shadow.camera.right = 300;
-    directionalMoonLight.shadow.camera.top = 300;
-    directionalMoonLight.shadow.camera.bottom = -300;
-    directionalMoonLight.shadow.camera.near = 0.5;
-    directionalMoonLight.shadow.camera.far = 600;
-    directionalMoonLight.shadow.camera.updateProjectionMatrix();
-scene.add(directionalMoonLight);
-}
+
+const dayLight = createDirectionalLight("rgb(255, 244, 220)", 5.0, 0.35);
+const nightLight = createDirectionalLight("rgb(61, 75, 79)", 6.0, 1);
+dayLight.visible = dia;
+nightLight.visible = !dia;
+scene.add(dayLight, nightLight);
+
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyH' || event.repeat) return;
+
+    dia = !dia;
+    dayLight.visible = dia;
+    nightLight.visible = !dia;
+});
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1000);
 camera.position.set(-5, 5 + CASTLE_GROUND_HEIGHT, -5);
