@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from '../build/jsm/loaders/GLTFLoader.js';
 
 const enemySize = new THREE.Vector3(3, 5, 3);
 const enemySpeed = 12;
@@ -12,35 +13,89 @@ const lightDistance = 30;     // alcance da luz interna
 const healthBarWidth = 3;
 const healthBarHeight = 0.4;
 
-// Variações de inimigo: cada cor tem uma quantidade de vida diferente
+// Variações de inimigo: cada uma tem modelo, cor da luz e vida diferentes.
+// modelRotationY corrige para onde o modelo está virado (a frente deve ser +Z)
 export const ENEMY_TYPES = {
-    red: { color: "rgb(150, 30, 30)", lightColor: "rgb(255, 90, 40)", health: 3 },
-    blue: { color: "rgb(30, 60, 150)", lightColor: "rgb(60, 150, 255)", health: 5 },
+    red: {
+        model: './assets/models/Slime/Slime.glb',
+        modelRotationY: 0,
+        lightColor: "rgb(255, 90, 40)",
+        health: 3
+    },
+    blue: {
+        model: './assets/models/Octopus/Octopus.glb',
+        modelRotationY: 0,
+        lightColor: "rgb(60, 150, 255)",
+        health: 5
+    },
 };
+
+// Cada arquivo é carregado uma única vez e compartilhado entre os inimigos
+const gltfLoader = new GLTFLoader();
+const modelCache = {};
+
+function loadModel(url) {
+    if (!modelCache[url]) {
+        modelCache[url] = gltfLoader.loadAsync(url).then(gltf => gltf.scene);
+    }
+    return modelCache[url];
+}
 
 export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red }) {
 
-    // Grupo raiz: no futuro basta trocar o "body" pelo modelo importado
+    // Grupo raiz: a origem fica nos pés do inimigo
     const enemy = new THREE.Group();
     enemy.position.copy(position);
     scene.add(enemy);
 
+    // Caixa invisível usada só para detectar os acertos dos virotes
+    // (bem mais barato que testar contra a malha detalhada do modelo)
     const body = new THREE.Mesh(
         new THREE.BoxGeometry(enemySize.x, enemySize.y, enemySize.z),
-        // Emissivo: o corpo parece brilhar por dentro, mesmo no escuro
-        new THREE.MeshLambertMaterial({ color: type.color, emissive: type.lightColor, emissiveIntensity: 0.4 })
+        new THREE.MeshBasicMaterial()
     );
-    // A origem do grupo fica nos pés do inimigo
     body.position.y = enemySize.y / 2;
+    body.visible = false;
     enemy.add(body);
 
-    // Marcador na frente (+Z) para mostrar para onde o inimigo está olhando
-    const face = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.6, 0.3),
-        new THREE.MeshLambertMaterial({ color: "rgb(255, 220, 0)" })
-    );
-    face.position.set(0, enemySize.y * 0.8, enemySize.z / 2);
-    enemy.add(face);
+    // Materiais próprios deste inimigo (para a opacidade não afetar os outros)
+    const modelMaterials = [];
+
+    loadModel(type.model).then((source) => {
+        if (removed) return;
+
+        // A geometria e as texturas continuam compartilhadas
+        const model = source.clone();
+        model.traverse((child) => {
+            if (child.isMesh) {
+                child.material = child.material.clone();
+                // Emissivo: o modelo parece brilhar por dentro, mesmo no escuro
+                child.material.emissive = new THREE.Color(type.lightColor);
+                child.material.emissiveIntensity = 0.2;
+                child.castShadow = true;
+                child.receiveShadow = true;
+                modelMaterials.push(child.material);
+            }
+        });
+
+        // Escala o modelo para a altura do inimigo e apoia ele no chão
+        model.rotation.y = type.modelRotationY;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        model.scale.multiplyScalar(enemySize.y / size.y);
+
+        box.setFromObject(model);
+        const center = box.getCenter(new THREE.Vector3());
+        model.position.set(-center.x, -box.min.y, -center.z);
+
+        // A caixa de acerto acompanha o tamanho real do modelo
+        box.getSize(size);
+        body.scale.set(size.x / enemySize.x, 1, size.z / enemySize.z);
+
+        enemy.add(model);
+    }).catch((error) => {
+        console.error('Erro ao carregar o modelo do inimigo:', type.model, error);
+    });
 
     // Luz interna: destaca o inimigo e ilumina o que está em volta.
     // Sem sombra, então a luz atravessa o próprio corpo do inimigo.
@@ -65,7 +120,7 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     enemy.add(healthBarFill);
 
     // Partes que podem ser atingidas pelos virotes
-    const hitboxes = [body, face];
+    const hitboxes = [body];
 
     let health = type.health;
     let fadeTime = 0;
@@ -148,12 +203,12 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         if (isDead()) {
             healthBarBackground.visible = false;
             // Prepara os materiais para a transição de opacidade
+            for (const material of modelMaterials) {
+                material.transparent = true;
+                material.needsUpdate = true;
+            }
             enemy.traverse((child) => {
-                if (child.isMesh) {
-                    child.material.transparent = true;
-                    child.material.needsUpdate = true;
-                    child.castShadow = false;
-                }
+                if (child.isMesh) child.castShadow = false;
             });
         }
     }
@@ -163,9 +218,7 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         fadeTime += delta;
         const opacity = Math.max(0, 1 - fadeTime / fadeDuration);
 
-        enemy.traverse((child) => {
-            if (child.isMesh) child.material.opacity = opacity;
-        });
+        for (const material of modelMaterials) material.opacity = opacity;
         light.intensity = lightIntensity * opacity;
 
         if (opacity === 0) {
@@ -173,12 +226,10 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
             light.dispose();
             healthBarBackground.material.dispose();
             healthBarFill.material.dispose();
-            enemy.traverse((child) => {
-                if (child.isMesh) {
-                    child.geometry.dispose();
-                    child.material.dispose();
-                }
-            });
+            // Geometria e texturas do modelo são compartilhadas: só liberamos os materiais
+            for (const material of modelMaterials) material.dispose();
+            body.geometry.dispose();
+            body.material.dispose();
             removed = true;
         }
     }
