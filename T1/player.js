@@ -5,6 +5,11 @@ import { CASTLE_GROUND_HEIGHT } from './castle.js';
 import { OBJLoader } from '../build/jsm/loaders/OBJLoader.js';
 
 const playerHeight = 5;
+const walkSpeed = 20;
+const sprintMultiplier = 1.75;
+const gravity = 32;
+const jumpVelocity = 18;
+const maxStepHeight = 2;
 
 export function createPlayer({
     scene,
@@ -16,15 +21,15 @@ export function createPlayer({
     plane,
     castleGround,
     bridge,
-    updateDoors
+    updateDoors,
+    enemies = []
 }) {
     const raycaster = new THREE.Raycaster(
         new THREE.Vector3(),
         new THREE.Vector3(0, -1, 0).normalize(),
         0,
-        playerHeight
+        playerHeight + maxStepHeight + 0.1
     );
-    const rampRaycaster = new THREE.Raycaster();
     let cameraMode = 'firstPerson';
     let orbit;
 
@@ -135,7 +140,7 @@ export function createPlayer({
     const bulletRaycaster = new THREE.Raycaster();
     const bulletDirection = new THREE.Vector3();
 
-    function createBullet(position, direction) {
+    function createBullet(position, direction, origin) {
         // Cria o virote em vez de uma esfera
         const bullet = createBolt();
 
@@ -145,6 +150,9 @@ export function createPlayer({
         // Define a direção do disparo
         bullet.userData.direction = direction.clone().normalize();
         bullet.userData.active = true;
+        // Ponto de onde a colisão é testada no próximo quadro. Começa na câmera
+        // para acertar inimigos que estão entre a câmera e a ponta da besta
+        bullet.userData.previousPosition = origin.clone();
 
         // Orienta o virote na direção do movimento
         bullet.quaternion.setFromUnitVectors(
@@ -201,7 +209,7 @@ export function createPlayer({
     }
 
     //shoot
-    window.addEventListener('click', shoot); renderer.domElement.addEventListener('click', function () {
+    renderer.domElement.addEventListener('click', function () {
 
         if (gamePaused) return;
         // Se estiver em primeira pessoa e o Pointer Lock
@@ -230,7 +238,7 @@ export function createPlayer({
 
         shotDirection.y += 0.02;
 
-        createBullet(pontaDaArmaPosition, shotDirection);
+        createBullet(pontaDaArmaPosition, shotDirection, camera.position);
     }
 
     function updateBullets(delta) {
@@ -247,19 +255,32 @@ export function createPlayer({
 
             const movementDistance = bulletSpeed * delta;
 
-            // Verifica colisões no caminho que a bala percorrerá
+            // Verifica colisões no trecho entre a última posição testada
+            // e a posição que a bala terá no fim deste quadro
+            const previousPosition = bullet.userData.previousPosition;
+            const nextPosition = bullet.position.clone().addScaledVector(bulletDirection, movementDistance);
+            const segment = nextPosition.clone().sub(previousPosition);
+
             bulletRaycaster.set(
-                bullet.position,
-                bulletDirection
+                previousPosition,
+                segment.clone().normalize()
             );
 
-            bulletRaycaster.far = movementDistance + 0.5;
+            bulletRaycaster.far = segment.length() + 0.5;
 
-            const intersections = bulletRaycaster.intersectObjects(walls, true);
+            // Alvos: paredes e as partes dos inimigos ainda vivos
+            const aliveEnemies = enemies.filter(enemy => !enemy.isDead());
+            const targets = walls.concat(...aliveEnemies.map(enemy => enemy.hitboxes));
+
+            const intersections = bulletRaycaster.intersectObjects(targets, true);
 
             if (intersections.length > 0) {
 
                 const collision = intersections[0];
+
+                // Se acertou um inimigo, ele perde um ponto de vida
+                const hitEnemy = aliveEnemies.find(enemy => enemy.hitboxes.includes(collision.object));
+                if (hitEnemy) hitEnemy.hit();
 
                 // Posiciona a bala no ponto da colisão
                 bullet.position.copy(collision.point);
@@ -286,10 +307,8 @@ export function createPlayer({
             }
 
             // Move a bala caso não tenha colidido
-            bullet.position.addScaledVector(
-                bulletDirection,
-                movementDistance
-            );
+            bullet.position.copy(nextPosition);
+            previousPosition.copy(nextPosition);
 
             // Remove a bala depois de percorrer 1000 unidades
             if (bullet.position.distanceTo(camera.position) > 1000) {
@@ -451,6 +470,8 @@ export function createPlayer({
         moveBackward = false;
         moveLeft = false;
         moveRight = false;
+        isSprinting = false;
+        jumpRequested = false;
         renderer.domElement.style.cursor = 'auto';
         document.body.style.cursor = 'auto';
         blocker.style.display = 'flex';
@@ -464,9 +485,20 @@ export function createPlayer({
         blocker.style.display = 'none';
     });
 
-    var speed = 20;
+    let verticalVelocity = 0;
+    let isGrounded = false;
+    let jumpRequested = false;
+    let isSprinting = false;
     const collisionRadius = 1.5;
-    const maxRampStep = 2.5;
+    const walkableSurfaces = [plane, castleGround, bridge, ...ramps, ...walls];
+    scene.updateMatrixWorld(true);
+    raycaster.ray.origin.copy(camera.position);
+    const initialGround = raycaster.intersectObjects(walkableSurfaces, false)[0];
+    if (initialGround) {
+        camera.position.y = initialGround.point.y + playerHeight;
+        isGrounded = true;
+    }
+
     let moveForward = false;
     let moveBackward = false;
     let moveLeft = false;
@@ -474,12 +506,23 @@ export function createPlayer({
 
     window.addEventListener('keydown', (event) => {
         movementControls(event.keyCode, true);
+        isSprinting = event.shiftKey;
+
+        if (event.code === 'Space') {
+            event.preventDefault();
+            if (!event.repeat && !gamePaused && cameraMode === 'firstPerson') {
+                jumpRequested = true;
+            }
+        }
 
         if (event.keyCode >= 37 && event.keyCode <= 40) {
             event.preventDefault();
         }
     });
-    window.addEventListener('keyup', (event) => movementControls(event.keyCode, false));
+    window.addEventListener('keyup', (event) => {
+        movementControls(event.keyCode, false);
+        isSprinting = event.shiftKey;
+    });
 
     function movementControls(key, value) {
         switch (key) {
@@ -502,16 +545,6 @@ export function createPlayer({
         }
     }
 
-    function getRampHeight(position) {
-        rampRaycaster.set(
-            new THREE.Vector3(position.x, 100, position.z),
-            new THREE.Vector3(0, -1, 0)
-        );
-
-        const rampHit = rampRaycaster.intersectObjects(ramps, false)[0];
-        return rampHit ? rampHit.point.y : null;
-    }
-
     //Cria tecla pra trocar de câmera
     window.addEventListener("keydown", (event) => {
 
@@ -531,10 +564,6 @@ export function createPlayer({
             // ============================
             // PRIMEIRA PESSOA
             // ============================
-            raycaster.ray.origin.copy(controls.object.position);
-            const isIntersectingGround = raycaster.intersectObjects([plane, castleGround, bridge]).length > 0;
-            const isIntersectingWalls = raycaster.intersectObjects(walls).length > 0;
-
             const forward = new THREE.Vector3();
             const right = new THREE.Vector3();
             camera.getWorldDirection(forward);
@@ -543,15 +572,16 @@ export function createPlayer({
 
             right.crossVectors(new THREE.Vector3(0, 1, 0), forward).normalize();
 
+            const movementSpeed = walkSpeed * (isSprinting ? sprintMultiplier : 1);
             const desiredMove = new THREE.Vector3();
-            if ((moveForward && moveRight) || (moveForward && moveLeft)) desiredMove.addScaledVector(forward, speed / 2 * delta);
-            else if (moveForward) desiredMove.addScaledVector(forward, speed * delta);
+            if ((moveForward && moveRight) || (moveForward && moveLeft)) desiredMove.addScaledVector(forward, movementSpeed / 2 * delta);
+            else if (moveForward) desiredMove.addScaledVector(forward, movementSpeed * delta);
 
-            if ((moveBackward && moveRight) || (moveBackward && moveLeft)) desiredMove.addScaledVector(forward, -speed / 2 * delta);
-            else if (moveBackward) desiredMove.addScaledVector(forward, -speed * delta);
+            if ((moveBackward && moveRight) || (moveBackward && moveLeft)) desiredMove.addScaledVector(forward, -movementSpeed / 2 * delta);
+            else if (moveBackward) desiredMove.addScaledVector(forward, -movementSpeed * delta);
 
-            if (moveRight) desiredMove.addScaledVector(right, -speed * delta);
-            if (moveLeft) desiredMove.addScaledVector(right, speed * delta);
+            if (moveRight) desiredMove.addScaledVector(right, -movementSpeed * delta);
+            if (moveLeft) desiredMove.addScaledVector(right, movementSpeed * delta);
 
             if (desiredMove.lengthSq() > 0) {
                 const wallHit = new THREE.Raycaster(
@@ -585,21 +615,36 @@ export function createPlayer({
                 }
             }
 
-            const rampHeight = getRampHeight(camera.position);
-            const isOnRamp = rampHeight !== null &&
-                Math.abs(rampHeight + playerHeight - camera.position.y) <= maxRampStep;
-            if (isOnRamp) {
-                const desiredHeight = rampHeight + playerHeight;
-                camera.position.y = desiredHeight;
-            }
+            raycaster.ray.origin.copy(camera.position);
+            const groundHit = raycaster.intersectObjects(walkableSurfaces, false)[0];
+            const footHeightAboveGround = groundHit
+                ? camera.position.y - playerHeight - groundHit.point.y
+                : Infinity;
+            const wasGrounded = isGrounded;
+            isGrounded = verticalVelocity <= 0 &&
+                groundHit !== undefined &&
+                (Math.abs(footHeightAboveGround) <= 0.05 ||
+                    (wasGrounded && Math.abs(footHeightAboveGround) <= maxStepHeight));
 
-            //gravidade
-            if (!isIntersectingGround && !isIntersectingWalls && !isOnRamp && camera.position.y > 2.5) {
-                camera.position.y -= speed * delta;
-                speed += speed * delta * 1.5;
+            if (jumpRequested && isGrounded) {
+                verticalVelocity = jumpVelocity;
+                isGrounded = false;
             }
-            else {
-                speed = 20;
+            jumpRequested = false;
+
+            if (isGrounded) {
+                camera.position.y = groundHit.point.y + playerHeight;
+                verticalVelocity = 0;
+            } else {
+                verticalVelocity -= gravity * delta;
+                camera.position.y += verticalVelocity * delta;
+
+                if (verticalVelocity <= 0 && groundHit &&
+                    camera.position.y - playerHeight <= groundHit.point.y) {
+                    camera.position.y = groundHit.point.y + playerHeight;
+                    verticalVelocity = 0;
+                    isGrounded = true;
+                }
             }
 
         }
@@ -614,5 +659,10 @@ export function createPlayer({
         }
     }
 
-    return { update };
+    // O jogo está rodando em primeira pessoa (usado pelos inimigos)
+    function isActive() {
+        return !gamePaused && cameraMode === 'firstPerson';
+    }
+
+    return { update, isActive };
 }

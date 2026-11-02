@@ -15,6 +15,10 @@
             <br />
             (W A S D = mover, mouse = olhar)
             <br />
+            Shift = correr, Espaço = pular
+            <br />
+            C = alternar câmera, K = todas as chaves
+            <br />
             H = alternar entre dia e noite
          </div>
       </div>
@@ -24,6 +28,11 @@
          <div class="crosshair-line bottom"></div>
          <div class="crosshair-line left"></div>
          <div class="crosshair-line right"></div>
+      </div>
+
+      <div id="key-counter">
+         <span class="key-icon"></span>
+         Chaves: <span id="key-count">0</span>
       </div>
 
       <!-- Import maps polyfill -- Remove this when import maps will be widely supported-->
@@ -54,6 +63,32 @@
             text-align: center;
             cursor: pointer;
             user-select: none;
+         }
+
+         #key-counter {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            font-family: Arial, sans-serif;
+            font-size: 20px;
+            z-index: 5;
+            pointer-events: none;
+            user-select: none;
+         }
+
+         .key-icon {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: rgb(255, 210, 60);
+            box-shadow: 0 0 8px rgb(255, 210, 60);
          }
 
           #crosshair {
