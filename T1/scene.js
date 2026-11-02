@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import {
     initRenderer,
     onWindowResize,
-    setDefaultMaterial
 } from '../libs/util/util.js';
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
-const material = setDefaultMaterial();
+const material = new THREE.MeshLambertMaterial({ color: "rgb(255, 1, 1)" });
 
 //luz geral
 let ambientColor = "rgb(255, 255, 255)";
