@@ -22,6 +22,7 @@ const keyMaterial = new THREE.MeshStandardMaterial({
 export function createKeys({ scene, counterElement }) {
     const keys = [];
     let collected = 0;
+    let consumed = 0;
     let collectedBeforeAllKeys = 0;
     let allKeysEnabled = false;
     let time = 0;
@@ -68,11 +69,13 @@ export function createKeys({ scene, counterElement }) {
     }
 
     function toggleAll(totalKeys) {
+        const availableKeys = Math.max(0, totalKeys - consumed);
+
         if (allKeysEnabled) {
-            collected = collectedBeforeAllKeys;
+            collected = Math.min(collectedBeforeAllKeys, availableKeys);
         } else {
             collectedBeforeAllKeys = collected;
-            collected = totalKeys;
+            collected = availableKeys;
         }
 
         allKeysEnabled = !allKeysEnabled;
@@ -87,6 +90,7 @@ export function createKeys({ scene, counterElement }) {
         if (collected < count) return false;
 
         collected -= count;
+        consumed += count;
         updateCounter();
         return true;
     }
