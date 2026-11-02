@@ -57,6 +57,8 @@ window.addEventListener('resize', () => onWindowResize(camera, renderer), false)
 const castle = createCastle(scene);
 // Preenchido mais abaixo; o jogador usa para detectar acertos dos virotes
 const enemies = [];
+// Chaves deixadas pelos inimigos; a tecla K alterna temporariamente o contador.
+const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
 const player = createPlayer({
     scene,
     renderer,
@@ -67,16 +69,10 @@ const player = createPlayer({
     plane: castle.plane,
     castleGround: castle.castleGround,
     bridge: castle.bridge,
+    centralPlatform: castle.centralPlatform,
+    pillarCollisionObjects: castle.pillarCollisionObjects,
     updateDoors: castle.updateDoors,
     enemies
-});
-
-//chaves: cada inimigo morto deixa uma esfera brilhante que o jogador pode pegar
-const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
-window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyK' || event.repeat) return;
-
-    keys.toggleAll(enemies.length);
 });
 
 //inimigos: duas variações (vermelho com 3 de vida, azul com 5)
@@ -95,11 +91,17 @@ const enemySpawns = [
     { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue },
 ];
 
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyK' || event.repeat) return;
+
+    keys.toggleAll(enemySpawns.length);
+});
+
 for (const spawn of enemySpawns) {
     enemies.push(createEnemy({
         scene,
         walls: castle.walls,
-        grounds: [castle.plane, castle.castleGround, castle.bridge, ...castle.ramps, ...castle.walls],
+        grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
         position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
         type: spawn.type,
         onDeath: (position) => keys.spawn(position)
@@ -123,6 +125,7 @@ function render() {
     if (player.isActive()) {
         for (const enemy of enemies) enemy.update(delta, camera.position);
         keys.update(delta, camera.position);
+        castle.updatePillars(camera.position, keys.consume, delta);
     }
     requestAnimationFrame(render);
     renderer.render(scene, camera);

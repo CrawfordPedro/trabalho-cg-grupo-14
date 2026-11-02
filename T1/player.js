@@ -21,9 +21,13 @@ export function createPlayer({
     plane,
     castleGround,
     bridge,
+    centralPlatform,
+    pillarCollisionObjects = [],
     updateDoors,
     enemies = []
 }) {
+    const movementCollisionObjects = walls.concat(pillarCollisionObjects);
+    const groundSurfaces = [plane, castleGround, bridge, centralPlatform].filter(Boolean);
     const raycaster = new THREE.Raycaster(
         new THREE.Vector3(),
         new THREE.Vector3(0, -1, 0).normalize(),
@@ -33,7 +37,7 @@ export function createPlayer({
     let cameraMode = 'firstPerson';
     let orbit;
 
-        
+
     // ==========================================
     // IMPORTAÇÃO DA BESTA - FORMATO OBJ
     // ==========================================
@@ -490,7 +494,7 @@ export function createPlayer({
     let jumpRequested = false;
     let isSprinting = false;
     const collisionRadius = 1.5;
-    const walkableSurfaces = [plane, castleGround, bridge, ...ramps, ...walls];
+    const walkableSurfaces = [...groundSurfaces, ...ramps, ...walls];
     scene.updateMatrixWorld(true);
     raycaster.ray.origin.copy(camera.position);
     const initialGround = raycaster.intersectObjects(walkableSurfaces, false)[0];
@@ -548,13 +552,11 @@ export function createPlayer({
         }
     }
 
-    //Cria tecla pra trocar de câmera
+    // Atalho para alternar a câmera
     window.addEventListener("keydown", (event) => {
-
         if (event.key.toLowerCase() === "c") {
             toggleCamera();
         }
-
     });
 
     //Animação e movimento para ambas as câmeras
@@ -592,7 +594,7 @@ export function createPlayer({
                     desiredMove.clone().normalize(),
                     0,
                     collisionRadius + desiredMove.length() + 0.25
-                ).intersectObjects(walls, false)[0];
+                ).intersectObjects(movementCollisionObjects, false)[0];
 
                 if (!wallHit) {
                     camera.position.add(desiredMove);
@@ -609,7 +611,7 @@ export function createPlayer({
                             slideVector.clone().normalize(),
                             0,
                             collisionRadius + slideVector.length() + 0.25
-                        ).intersectObjects(walls, false)[0];
+                        ).intersectObjects(movementCollisionObjects, false)[0];
 
                         if (!slideHit) {
                             camera.position.add(slideVector);

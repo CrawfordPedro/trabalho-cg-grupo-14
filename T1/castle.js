@@ -566,6 +566,20 @@ export function createCastle(scene) {
     const pillarBaseY = 0.2 + circularFloorHeight + pillarBaseHeight / 2;
     const pillarShaftY = 0.2 + circularFloorHeight + pillarBaseHeight + pillarShaftHeight / 2;
     const pillarCapitalY = 0.2 + circularFloorHeight + pillarBaseHeight + pillarShaftHeight + pillarCapitalHeight / 2;
+    const pillarActivationRadius = 6;
+    const pillarStates = [];
+    const pillarCollisionObjects = [];
+    const circularFloorStartY = circularFloor.position.y;
+    const circularFloorRiseHeight = 12;
+    const circularFloorRiseSpeed = 4;
+    let circularFloorRising = false;
+    const orbMaterial = new THREE.MeshStandardMaterial({
+        color: 0xfff2aa,
+        emissive: 0xffa500,
+        emissiveIntensity: 3,
+        roughness: 0.25
+    });
+    const orbGeometry = new THREE.SphereGeometry(0.65, 24, 16);
 
     for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2;
@@ -583,6 +597,53 @@ export function createCastle(scene) {
         for (const pillarPart of pillarParts) {
             castleRoot.add(pillarPart);
             walls.push(pillarPart);
+        }
+
+        const pillarCollision = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.5, 2.5, 8, 16),
+            new THREE.MeshBasicMaterial()
+        );
+        pillarCollision.position.set(x, 4, z);
+        pillarCollision.visible = false;
+        castleRoot.add(pillarCollision);
+        pillarCollisionObjects.push(pillarCollision);
+
+        const orb = new THREE.Group();
+        orb.add(new THREE.Mesh(orbGeometry, orbMaterial));
+        orb.add(new THREE.PointLight(0xffb52e, 3, 12));
+        orb.position.set(x, 0.2 + circularFloorHeight + pillarBaseHeight + pillarShaftHeight + pillarCapitalHeight + 0.7, z);
+        orb.visible = false;
+        castleRoot.add(orb);
+        pillarStates.push({
+            x,
+            z,
+            orb,
+            activated: false
+        });
+    }
+
+    function updatePillars(playerPosition, consumeKeys, delta) {
+        const activationRadiusSquared = pillarActivationRadius * pillarActivationRadius;
+        for (const pillar of pillarStates) {
+            if (pillar.activated) continue;
+
+            const dx = playerPosition.x - pillar.x;
+            const dz = playerPosition.z - pillar.z;
+            if (dx * dx + dz * dz > activationRadiusSquared || !consumeKeys(1)) continue;
+
+            pillar.activated = true;
+            pillar.orb.visible = true;
+        }
+
+        if (pillarStates.every(pillar => pillar.activated)) {
+            circularFloorRising = true;
+        }
+
+        if (circularFloorRising) {
+            circularFloor.position.y = Math.min(
+                circularFloor.position.y + circularFloorRiseSpeed * delta,
+                circularFloorStartY + circularFloorRiseHeight
+            );
         }
     }
 
@@ -609,7 +670,18 @@ export function createCastle(scene) {
     //
     var castleGroundGeometry = new THREE.BoxGeometry(210, CASTLE_GROUND_HEIGHT, 200);
     var castleGroundMaterial = new THREE.MeshLambertMaterial({ color: "rgb(177, 174, 174)" });
-    var castleGround = new THREE.Mesh(castleGroundGeometry, castleGroundMaterial);
+    const castleGroundBase = new THREE.Mesh(castleGroundGeometry);
+    castleGroundBase.updateMatrix();
+    const centralOpening = new THREE.Mesh(
+        new THREE.CylinderGeometry(12.5, 12.5, CASTLE_GROUND_HEIGHT + 2, 48)
+    );
+    centralOpening.position.x = 67.5;
+    centralOpening.updateMatrix();
+    const castleGroundGeometryWithOpening = CSG.toMesh(
+        CSG.fromMesh(castleGroundBase).subtract(CSG.fromMesh(centralOpening)),
+        new THREE.Matrix4()
+    ).geometry;
+    var castleGround = new THREE.Mesh(castleGroundGeometryWithOpening, castleGroundMaterial);
     castleGround.position.set(0.0, 0.2 - CASTLE_GROUND_HEIGHT / 2, 0.0);
     castleRoot.add(castleGround);
 
@@ -649,5 +721,15 @@ export function createCastle(scene) {
 
     castleRoot.position.y = CASTLE_GROUND_HEIGHT;
 
-    return { walls, ramps, plane, castleGround, bridge: yellowBridge, updateDoors };
+    return {
+        walls,
+        ramps,
+        plane,
+        castleGround,
+        bridge: yellowBridge,
+        centralPlatform: circularFloor,
+        pillarCollisionObjects,
+        updateDoors,
+        updatePillars
+    };
 }

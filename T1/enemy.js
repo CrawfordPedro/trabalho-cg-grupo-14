@@ -124,6 +124,7 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     const hitboxes = [body];
 
     let health = type.health;
+    let deathHandled = false;
     let fadeTime = 0;
     let removed = false;
 
@@ -205,25 +206,34 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         return health <= 0;
     }
 
+    function handleDeath() {
+        if (deathHandled) return;
+        deathHandled = true;
+
+        if (onDeath) onDeath(enemy.position.clone());
+        healthBarBackground.visible = false;
+        for (const material of modelMaterials) {
+            material.transparent = true;
+            material.needsUpdate = true;
+        }
+        enemy.traverse((child) => {
+            if (child.isMesh) child.castShadow = false;
+        });
+    }
+
     // Chamado quando um virote acerta o inimigo
     function hit() {
         if (isDead()) return;
         health--;
         updateHealthBar();
 
-        if (isDead()) {
-            // Avisa quem criou o inimigo (ex.: para deixar uma chave no lugar)
-            if (onDeath) onDeath(enemy.position.clone());
-            healthBarBackground.visible = false;
-            // Prepara os materiais para a transição de opacidade
-            for (const material of modelMaterials) {
-                material.transparent = true;
-                material.needsUpdate = true;
-            }
-            enemy.traverse((child) => {
-                if (child.isMesh) child.castShadow = false;
-            });
-        }
+        if (isDead()) handleDeath();
+    }
+
+    function kill() {
+        if (isDead()) return;
+        health = 0;
+        handleDeath();
     }
 
     // Diminui a opacidade aos poucos e remove o inimigo da cena no final
@@ -271,5 +281,5 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         applyGravity(delta);
     }
 
-    return { object: enemy, hitboxes, update, hit, isDead };
+    return { object: enemy, hitboxes, update, hit, kill, isDead };
 }
