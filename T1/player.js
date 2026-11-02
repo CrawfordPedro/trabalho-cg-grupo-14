@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../build/jsm/controls/OrbitControls.js';
 import { PointerLockControls } from '../build/jsm/controls/PointerLockControls.js';
 import { CASTLE_GROUND_HEIGHT } from './castle.js';
+import { OBJLoader } from '../build/jsm/loaders/OBJLoader.js';
 
 const playerHeight = 5;
 
@@ -27,35 +28,105 @@ export function createPlayer({
     let cameraMode = 'firstPerson';
     let orbit;
 
-    //create gun
+        
+    // ==========================================
+    // IMPORTAÇÃO DA BESTA - FORMATO OBJ
+    // ==========================================
+
     let gun;
     let pontaDaArma;
 
     const cameraDirection = new THREE.Vector3();
     const pontaDaArmaPosition = new THREE.Vector3();
 
-    function createGun(geometry, material) {
+    function createGun() {
 
-        gun = new THREE.Mesh(geometry, material);
+        // Grupo que representa a arma
+        gun = new THREE.Group();
 
-        gun.position.set(0, -0.75, -1.5);
-        gun.scale.set(0.5, 0.5, 0.5);
-        gun.rotation.x = -Math.PI / 2;
-
-        pontaDaArma = new THREE.Object3D();
-
-        // ponta da arma
-        pontaDaArma.position.set(0, 8, -1.5);
-
-        gun.add(pontaDaArma);
+        // Posição da arma em relação à câmera
+        gun.position.set(0, -0.75, -2);
 
         camera.add(gun);
         scene.add(camera);
+
+        // Loader do formato OBJ
+        const loader = new OBJLoader();
+
+        loader.load(
+            './assets/models/crossbow/medieval_crossbow.obj',
+
+            function (object) {
+
+                // Material simples para o primeiro teste
+                const crossbowMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x795438,
+                    roughness: 0.85,
+                    metalness: 0.1,
+                    side: THREE.DoubleSide
+                });
+
+                // Aplica o material em todas as partes
+                object.traverse(function (child) {
+
+                    if (child.isMesh) {
+                        child.material = crossbowMaterial;
+                    }
+
+                });
+
+                // Calcula as dimensões do modelo
+                const box = new THREE.Box3().setFromObject(object);
+
+                const center = box.getCenter(new THREE.Vector3());
+                const size = box.getSize(new THREE.Vector3());
+
+                // Centraliza o modelo
+                object.position.sub(center);
+
+                // Ajusta a escala
+                const maxDimension = Math.max(
+                    size.x,
+                    size.y,
+                    size.z
+                );
+
+                const scale = 1.5 / maxDimension;
+
+                object.scale.setScalar(scale);
+
+                object.rotation.y = Math.PI;
+                // Adiciona a besta ao grupo
+                gun.add(object);
+
+                // Referência inicial para a saída do dardo
+                pontaDaArma = new THREE.Object3D();
+
+                pontaDaArma.position.set(0, 0, -0.8);
+
+                gun.add(pontaDaArma);
+
+                console.log('Besta OBJ carregada!');
+                console.log('Dimensões:', size);
+                console.log('Escala aplicada:', scale);
+
+            },
+
+            function (xhr) {
+                console.log(
+                    'Carregamento:',
+                    (xhr.loaded / xhr.total * 100).toFixed(2) + '%'
+                );
+            },
+
+            function (error) {
+                console.error('Erro ao carregar a besta OBJ:', error);
+            }
+        );
     }
 
-    const gunGeometry = new THREE.CylinderGeometry(0.3, 0.3, 6.0, 32);
+    createGun();
 
-    createGun(gunGeometry, material);
 
     //create bullets
     const bullets = [];
@@ -65,22 +136,68 @@ export function createPlayer({
     const bulletDirection = new THREE.Vector3();
 
     function createBullet(position, direction) {
+        // Cria o virote em vez de uma esfera
+        const bullet = createBolt();
 
-        const bulletGeometry = new THREE.SphereGeometry(0.5, 8, 8);
-
-        const bulletMaterial = new THREE.MeshLambertMaterial({
-            color: 0x000000
-        });
-
-        const bullet = new THREE.Mesh(bulletGeometry, bulletMaterial);
-
+        // Posiciona o virote na ponta da besta
         bullet.position.copy(position);
+
+        // Define a direção do disparo
         bullet.userData.direction = direction.clone().normalize();
         bullet.userData.active = true;
+
+        // Orienta o virote na direção do movimento
+        bullet.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 0, -1),
+            bullet.userData.direction
+        );
 
         scene.add(bullet);
 
         bullets.push(bullet);
+    }
+
+    function createBolt() {
+        const bolt = new THREE.Group();
+
+        // Haste do virote
+        const shaftGeometry = new THREE.CylinderGeometry(
+            0.025, // raio superior
+            0.025, // raio inferior
+            0.8,   // comprimento
+            8
+        );
+
+        const shaftMaterial = new THREE.MeshStandardMaterial({
+            color: 0x795438,
+            roughness: 0.8
+        });
+
+        const shaft = new THREE.Mesh(shaftGeometry, shaftMaterial);
+
+        // O cilindro é criado na vertical (eixo Y).
+        // Vamos deixá-lo apontado para a frente (eixo -Z).
+        shaft.rotation.x = Math.PI / 2;
+
+        bolt.add(shaft);
+
+        // Ponta metálica
+        const tipGeometry = new THREE.ConeGeometry(0.06, 0.18, 8);
+
+        const tipMaterial = new THREE.MeshStandardMaterial({
+            color: 0x777777,
+            metalness: 0.8,
+            roughness: 0.3
+        });
+
+        const tip = new THREE.Mesh(tipGeometry, tipMaterial);
+
+        tip.rotation.x = -Math.PI / 2;
+        tip.position.z = -0.48;
+
+        bolt.add(tip);
+
+        return bolt;
     }
 
     //shoot
@@ -101,17 +218,18 @@ export function createPlayer({
     });
 
     function shoot() {
-        //não atira na câmera orbital
-        if (cameraMode !== "firstPerson") return;
-        // ==========================================
-        //  Posição da ponta da arma
-        // ==========================================
+
+        if (cameraMode !== 'firstPerson') return;
+
+        // Verifica se a besta já foi carregada
+        if (!pontaDaArma) return;
+
         pontaDaArma.getWorldPosition(pontaDaArmaPosition);
-        // ==========================================
-        //  Direção: arma -> alvo
-        // ==========================================
+
         const shotDirection = camera.getWorldDirection(cameraDirection);
+
         shotDirection.y += 0.02;
+
         createBullet(pontaDaArmaPosition, shotDirection);
     }
 
@@ -146,12 +264,19 @@ export function createPlayer({
                 // Posiciona a bala no ponto da colisão
                 bullet.position.copy(collision.point);
 
-                // Remove a bala da cena
                 scene.remove(bullet);
 
-                // Libera os recursos utilizados pela bala
-                bullet.geometry.dispose();
-                bullet.material.dispose();
+                bullet.traverse((child) => {
+                    if (child.isMesh) {
+                        child.geometry.dispose();
+
+                        if (Array.isArray(child.material)) {
+                            child.material.forEach(material => material.dispose());
+                        } else {
+                            child.material.dispose();
+                        }
+                    }
+                });
 
                 // Remove a bala do array
                 bullets.splice(i, 1);
@@ -171,8 +296,17 @@ export function createPlayer({
 
                 scene.remove(bullet);
 
-                bullet.geometry.dispose();
-                bullet.material.dispose();
+                bullet.traverse((child) => {
+                    if (child.isMesh) {
+                        child.geometry.dispose();
+
+                        if (Array.isArray(child.material)) {
+                            child.material.forEach(material => material.dispose());
+                        } else {
+                            child.material.dispose();
+                        }
+                    }
+                });
 
                 bullets.splice(i, 1);
             }
