@@ -6,6 +6,7 @@ import {
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
 import { createEnemy, ENEMY_TYPES } from './enemy.js';
+import { createKeys } from './key.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -70,6 +71,9 @@ const player = createPlayer({
     enemies
 });
 
+//chaves: cada inimigo morto deixa uma esfera brilhante que o jogador pode pegar
+const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
+
 //inimigos: duas variações (vermelho com 3 de vida, azul com 5)
 const enemySpawns = [
     { x: 0, z: -60, type: ENEMY_TYPES.red },
@@ -84,7 +88,8 @@ for (const spawn of enemySpawns) {
         walls: castle.walls,
         grounds: [castle.plane, castle.castleGround, castle.bridge, ...castle.ramps, ...castle.walls],
         position: new THREE.Vector3(spawn.x, 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
-        type: spawn.type
+        type: spawn.type,
+        onDeath: (position) => keys.spawn(position)
     }));
 }
 
@@ -104,6 +109,7 @@ function render() {
     player.update(delta);
     if (player.isActive()) {
         for (const enemy of enemies) enemy.update(delta, camera.position);
+        keys.update(delta, camera.position);
     }
     requestAnimationFrame(render);
     renderer.render(scene, camera);

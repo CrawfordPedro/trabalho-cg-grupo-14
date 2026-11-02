@@ -41,7 +41,7 @@ function loadModel(url) {
     return modelCache[url];
 }
 
-export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red }) {
+export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red, onDeath }) {
 
     // Grupo raiz: a origem fica nos pés do inimigo
     const enemy = new THREE.Group();
@@ -201,6 +201,8 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         updateHealthBar();
 
         if (isDead()) {
+            // Avisa quem criou o inimigo (ex.: para deixar uma chave no lugar)
+            if (onDeath) onDeath(enemy.position.clone());
             healthBarBackground.visible = false;
             // Prepara os materiais para a transição de opacidade
             for (const material of modelMaterials) {
