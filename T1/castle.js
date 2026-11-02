@@ -547,6 +547,45 @@ export function createCastle(scene) {
     createDoorSet(new THREE.Vector3(27.25, 0, 0), -Math.PI / 2);
     createDoorSet(new THREE.Vector3(-27.25, 0, 0), Math.PI / 2);
 
+    const circularFloorRadius = 14;
+    const circularFloorHeight = 0.4;
+    const circularFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(circularFloorRadius, circularFloorRadius, circularFloorHeight, 48),
+        new THREE.MeshLambertMaterial({ color: "rgb(120, 116, 110)" })
+    );
+    circularFloor.position.set(67.5, 0.2 + circularFloorHeight / 2, 0);
+    castleRoot.add(circularFloor);
+
+    const pillarDistance = 17;
+    const pillarBaseHeight = 0.8;
+    const pillarShaftHeight = 1.5;
+    const pillarCapitalHeight = 0.8;
+    const pillarBaseGeometry = new THREE.CylinderGeometry(2.5, 2.5, 0.8, 16);
+    const pillarShaftGeometry = new THREE.CylinderGeometry(1.5, 1.5, pillarShaftHeight, 16);
+    const pillarCapitalGeometry = new THREE.CylinderGeometry(2.2, 1.5, pillarCapitalHeight, 16);
+    const pillarBaseY = 0.2 + circularFloorHeight + pillarBaseHeight / 2;
+    const pillarShaftY = 0.2 + circularFloorHeight + pillarBaseHeight + pillarShaftHeight / 2;
+    const pillarCapitalY = 0.2 + circularFloorHeight + pillarBaseHeight + pillarShaftHeight + pillarCapitalHeight / 2;
+
+    for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI / 2;
+        const x = 67.5 + Math.cos(angle) * pillarDistance;
+        const z = Math.sin(angle) * pillarDistance;
+        const pillarParts = [
+            new THREE.Mesh(pillarBaseGeometry, castleMaterial2),
+            new THREE.Mesh(pillarShaftGeometry, castleMaterial2),
+            new THREE.Mesh(pillarCapitalGeometry, castleMaterial2)
+        ];
+        pillarParts[0].position.set(x, pillarBaseY, z);
+        pillarParts[1].position.set(x, pillarShaftY, z);
+        pillarParts[2].position.set(x, pillarCapitalY, z);
+
+        for (const pillarPart of pillarParts) {
+            castleRoot.add(pillarPart);
+            walls.push(pillarPart);
+        }
+    }
+
     var roomCeilingGeometry = new THREE.BoxGeometry(75, 10, 200);
     var roomCeilingRight = new THREE.Mesh(roomCeilingGeometry, castleMaterial2);
     roomCeilingRight.position.set(67.5, roomSideWallGeometry.parameters.height - roomCeilingGeometry.parameters.height / 2, 0);
