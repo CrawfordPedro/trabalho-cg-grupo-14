@@ -6,8 +6,15 @@ const detectionRadius = 40;   // distância em que o inimigo começa a perseguir
 const stopDistance = 4;       // distância mínima até o jogador
 const maxStep = 1;            // altura máxima de degrau que o inimigo sobe sozinho
 const gravity = 30;
+const fadeDuration = 1.5;     // tempo (s) que o inimigo leva para sumir ao morrer
 
-export function createEnemy({ scene, walls, grounds, position }) {
+// Variações de inimigo: cada cor tem uma quantidade de vida diferente
+export const ENEMY_TYPES = {
+    red: { color: "rgb(150, 30, 30)", health: 3 },
+    blue: { color: "rgb(30, 60, 150)", health: 5 },
+};
+
+export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red }) {
 
     // Grupo raiz: no futuro basta trocar o "body" pelo modelo importado
     const enemy = new THREE.Group();
@@ -16,7 +23,7 @@ export function createEnemy({ scene, walls, grounds, position }) {
 
     const body = new THREE.Mesh(
         new THREE.BoxGeometry(enemySize.x, enemySize.y, enemySize.z),
-        new THREE.MeshLambertMaterial({ color: "rgb(150, 30, 30)" })
+        new THREE.MeshLambertMaterial({ color: type.color })
     );
     // A origem do grupo fica nos pés do inimigo
     body.position.y = enemySize.y / 2;
@@ -29,6 +36,13 @@ export function createEnemy({ scene, walls, grounds, position }) {
     );
     face.position.set(0, enemySize.y * 0.8, enemySize.z / 2);
     enemy.add(face);
+
+    // Partes que podem ser atingidas pelos virotes
+    const hitboxes = [body, face];
+
+    let health = type.health;
+    let fadeTime = 0;
+    let removed = false;
 
     const wallRaycaster = new THREE.Raycaster();
     const groundRaycaster = new THREE.Raycaster();
@@ -76,7 +90,57 @@ export function createEnemy({ scene, walls, grounds, position }) {
         }
     }
 
+    function isDead() {
+        return health <= 0;
+    }
+
+    // Chamado quando um virote acerta o inimigo
+    function hit() {
+        if (isDead()) return;
+        health--;
+
+        if (isDead()) {
+            // Prepara os materiais para a transição de opacidade
+            enemy.traverse((child) => {
+                if (child.isMesh) {
+                    child.material.transparent = true;
+                    child.material.needsUpdate = true;
+                    child.castShadow = false;
+                }
+            });
+        }
+    }
+
+    // Diminui a opacidade aos poucos e remove o inimigo da cena no final
+    function fadeOut(delta) {
+        fadeTime += delta;
+        const opacity = Math.max(0, 1 - fadeTime / fadeDuration);
+
+        enemy.traverse((child) => {
+            if (child.isMesh) child.material.opacity = opacity;
+        });
+
+        if (opacity === 0) {
+            scene.remove(enemy);
+            enemy.traverse((child) => {
+                if (child.isMesh) {
+                    child.geometry.dispose();
+                    child.material.dispose();
+                }
+            });
+            removed = true;
+        }
+    }
+
     function update(delta, playerPosition) {
+        if (removed) return;
+
+        // Morto: para de se mover e vai sumindo
+        if (isDead()) {
+            fadeOut(delta);
+            return;
+        }
+
         toPlayer.subVectors(playerPosition, enemy.position).setY(0);
         const distance = toPlayer.length();
 
@@ -92,5 +156,5 @@ export function createEnemy({ scene, walls, grounds, position }) {
         applyGravity(delta);
     }
 
-    return { object: enemy, update };
+    return { object: enemy, hitboxes, update, hit, isDead };
 }

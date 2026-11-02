@@ -5,7 +5,7 @@ import {
 } from '../libs/util/util.js';
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
-import { createEnemy } from './enemy.js';
+import { createEnemy, ENEMY_TYPES } from './enemy.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -54,6 +54,8 @@ camera.lookAt(new THREE.Vector3(0, 5 + CASTLE_GROUND_HEIGHT, 0));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
 
 const castle = createCastle(scene);
+// Preenchido mais abaixo; o jogador usa para detectar acertos dos virotes
+const enemies = [];
 const player = createPlayer({
     scene,
     renderer,
@@ -64,16 +66,27 @@ const player = createPlayer({
     plane: castle.plane,
     castleGround: castle.castleGround,
     bridge: castle.bridge,
-    updateDoors: castle.updateDoors
+    updateDoors: castle.updateDoors,
+    enemies
 });
 
-//inimigo
-const enemy = createEnemy({
-    scene,
-    walls: castle.walls,
-    grounds: [castle.plane, castle.castleGround, castle.bridge, ...castle.ramps, ...castle.walls],
-    position: new THREE.Vector3(0, 0.2 + CASTLE_GROUND_HEIGHT, -60)
-});
+//inimigos: duas variações (vermelho com 3 de vida, azul com 5)
+const enemySpawns = [
+    { x: 0, z: -60, type: ENEMY_TYPES.red },
+    { x: -15, z: -30, type: ENEMY_TYPES.blue },
+    { x: 15, z: -30, type: ENEMY_TYPES.red },
+    { x: 0, z: 20, type: ENEMY_TYPES.blue },
+];
+
+for (const spawn of enemySpawns) {
+    enemies.push(createEnemy({
+        scene,
+        walls: castle.walls,
+        grounds: [castle.plane, castle.castleGround, castle.bridge, ...castle.ramps, ...castle.walls],
+        position: new THREE.Vector3(spawn.x, 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
+        type: spawn.type
+    }));
+}
 
 scene.traverse((obj) => {
     if (obj.isMesh) {
@@ -89,7 +102,9 @@ function render() {
     clock.update();
     const delta = clock.getDelta();
     player.update(delta);
-    if (player.isActive()) enemy.update(delta, camera.position);
+    if (player.isActive()) {
+        for (const enemy of enemies) enemy.update(delta, camera.position);
+    }
     requestAnimationFrame(render);
     renderer.render(scene, camera);
 }

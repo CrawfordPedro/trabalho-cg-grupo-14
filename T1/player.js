@@ -16,7 +16,8 @@ export function createPlayer({
     plane,
     castleGround,
     bridge,
-    updateDoors
+    updateDoors,
+    enemies = []
 }) {
     const raycaster = new THREE.Raycaster(
         new THREE.Vector3(),
@@ -255,11 +256,19 @@ export function createPlayer({
 
             bulletRaycaster.far = movementDistance + 0.5;
 
-            const intersections = bulletRaycaster.intersectObjects(walls, true);
+            // Alvos: paredes e as partes dos inimigos ainda vivos
+            const aliveEnemies = enemies.filter(enemy => !enemy.isDead());
+            const targets = walls.concat(...aliveEnemies.map(enemy => enemy.hitboxes));
+
+            const intersections = bulletRaycaster.intersectObjects(targets, true);
 
             if (intersections.length > 0) {
 
                 const collision = intersections[0];
+
+                // Se acertou um inimigo, ele perde um ponto de vida
+                const hitEnemy = aliveEnemies.find(enemy => enemy.hitboxes.includes(collision.object));
+                if (hitEnemy) hitEnemy.hit();
 
                 // Posiciona a bala no ponto da colisão
                 bullet.position.copy(collision.point);
