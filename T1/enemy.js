@@ -7,11 +7,13 @@ const stopDistance = 4;       // distância mínima até o jogador
 const maxStep = 1;            // altura máxima de degrau que o inimigo sobe sozinho
 const gravity = 30;
 const fadeDuration = 1.5;     // tempo (s) que o inimigo leva para sumir ao morrer
+const lightIntensity = 300;   // brilho da luz interna (decai com o quadrado da distância)
+const lightDistance = 30;     // alcance da luz interna
 
 // Variações de inimigo: cada cor tem uma quantidade de vida diferente
 export const ENEMY_TYPES = {
-    red: { color: "rgb(150, 30, 30)", health: 3 },
-    blue: { color: "rgb(30, 60, 150)", health: 5 },
+    red: { color: "rgb(150, 30, 30)", lightColor: "rgb(255, 90, 40)", health: 3 },
+    blue: { color: "rgb(30, 60, 150)", lightColor: "rgb(60, 150, 255)", health: 5 },
 };
 
 export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red }) {
@@ -23,7 +25,8 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
 
     const body = new THREE.Mesh(
         new THREE.BoxGeometry(enemySize.x, enemySize.y, enemySize.z),
-        new THREE.MeshLambertMaterial({ color: type.color })
+        // Emissivo: o corpo parece brilhar por dentro, mesmo no escuro
+        new THREE.MeshLambertMaterial({ color: type.color, emissive: type.lightColor, emissiveIntensity: 0.4 })
     );
     // A origem do grupo fica nos pés do inimigo
     body.position.y = enemySize.y / 2;
@@ -36,6 +39,12 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     );
     face.position.set(0, enemySize.y * 0.8, enemySize.z / 2);
     enemy.add(face);
+
+    // Luz interna: destaca o inimigo e ilumina o que está em volta.
+    // Sem sombra, então a luz atravessa o próprio corpo do inimigo.
+    const light = new THREE.PointLight(type.lightColor, lightIntensity, lightDistance);
+    light.position.y = enemySize.y / 2;
+    enemy.add(light);
 
     // Partes que podem ser atingidas pelos virotes
     const hitboxes = [body, face];
@@ -119,9 +128,11 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         enemy.traverse((child) => {
             if (child.isMesh) child.material.opacity = opacity;
         });
+        light.intensity = lightIntensity * opacity;
 
         if (opacity === 0) {
             scene.remove(enemy);
+            light.dispose();
             enemy.traverse((child) => {
                 if (child.isMesh) {
                     child.geometry.dispose();
