@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSG } from '../libs/other/CSGMesh.js';
-import { createGroundPlaneXZ} from '../libs/util/util.js';
+import { createGroundPlaneXZ } from '../libs/util/util.js';
 
 export const CASTLE_GROUND_HEIGHT = 10;
 
@@ -32,6 +32,84 @@ export function createCastle(scene) {
     //castle materials
     var castleMaterial = new THREE.MeshLambertMaterial({ color: "gray" });
     var castleMaterial2 = new THREE.MeshLambertMaterial({ color: "rgb(177, 174, 174)" });
+    const externalGroundMaterial = new THREE.MeshLambertMaterial({ color: "rgb(46, 125, 50)" });
+
+    function createArchedSlit(centerX, centerZ, rotationY, wallDepth, springY = 24) {
+        const width = 7;
+        const radius = width / 2;
+        const cutterDepth = wallDepth + 2;
+        const lowerHeight = 10;
+
+        const lowerOpening = new THREE.Mesh(
+            new THREE.BoxGeometry(width, lowerHeight, cutterDepth)
+        );
+        lowerOpening.position.set(centerX, springY - lowerHeight / 2, centerZ);
+        lowerOpening.rotation.y = rotationY;
+        lowerOpening.updateMatrix();
+
+        const roundedTop = new THREE.Mesh(
+            new THREE.CylinderGeometry(radius, radius, cutterDepth, 32)
+        );
+        roundedTop.position.set(centerX, springY, centerZ);
+        const depthRotation = new THREE.Quaternion()
+            .setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotationY)
+            .multiply(new THREE.Quaternion().setFromAxisAngle(
+                new THREE.Vector3(1, 0, 0),
+                Math.PI / 2
+            ));
+        roundedTop.quaternion.copy(depthRotation);
+        roundedTop.updateMatrix();
+
+        return CSG.fromMesh(lowerOpening).union(CSG.fromMesh(roundedTop));
+    }
+
+    function createTowerSlit(centerX, centerZ, rotationY, wallDepth, springY) {
+        const width = 7;
+        const radius = width / 2;
+        const cutterDepth = wallDepth + 2;
+        const lowerHeight = 10;
+
+        const lowerOpening = new THREE.Mesh(
+            new THREE.BoxGeometry(width, lowerHeight, cutterDepth)
+        );
+        lowerOpening.position.set(centerX, springY - lowerHeight / 2, centerZ);
+        lowerOpening.rotation.y = rotationY;
+        lowerOpening.updateMatrix();
+
+        const roundedTop = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 16));
+        roundedTop.scale.z = cutterDepth / width;
+        roundedTop.position.set(centerX, springY, centerZ);
+        roundedTop.rotation.y = rotationY;
+        roundedTop.updateMatrix();
+
+        return CSG.fromMesh(lowerOpening).union(CSG.fromMesh(roundedTop));
+    }
+
+    function createWallWithSlits(geometry, slitPositions) {
+        const base = new THREE.Mesh(geometry);
+        base.updateMatrix();
+        let wallCSG = CSG.fromMesh(base);
+        let slitCSG = null;
+
+        for (const slitX of slitPositions) {
+            const slit = createArchedSlit(
+                slitX,
+                0,
+                0,
+                geometry.parameters.depth
+            );
+            slitCSG = slitCSG ? slitCSG.union(slit) : slit;
+        }
+
+        if (slitCSG) wallCSG = wallCSG.subtract(slitCSG);
+        return CSG.toMesh(wallCSG, new THREE.Matrix4()).geometry;
+    }
+
+    function createTowerSlits() {
+        const existingSlit = createTowerSlit(22, 0, Math.PI / 2, 20, 30);
+        const oppositeSlit = createTowerSlit(0, 22, 0, 20, 30);
+        return existingSlit.union(oppositeSlit);
+    }
 
     function createWallMerlons(position, length, wallDepth, wallTop, rotationY = 0, merlonQuantity = null, depthSide = 1, innerMerlonsToRemove = 0, innerMerlonAtPositiveEnd = true, longitudinalOffset = 0, excludedOffsets = [], strictExcludedOffsets = []) {
         const quantity = merlonQuantity ?? Math.max(1, Math.floor(length / (8 + 8)));
@@ -133,6 +211,7 @@ export function createCastle(scene) {
         zFloorCut.updateMatrix();
         openingCSG = openingCSG.union(CSG.fromMesh(zFloorCut));
 
+        openingCSG = openingCSG.union(createTowerSlits());
         towerCSG = towerCSG.subtract(openingCSG);
         const tower = CSG.toMesh(towerCSG, new THREE.Matrix4());
         tower.material = castleMaterial;
@@ -141,7 +220,7 @@ export function createCastle(scene) {
         return tower;
     }
 
-    function createWallPassageBlock(geometry, position, passageAxis, wallThickness, passageOffset) {
+    function createWallPassageBlock(geometry, position, passageAxis, wallThickness, passageOffset, slit) {
         const extensionScale = (geometry.parameters.height + CASTLE_GROUND_HEIGHT + 0.1) / geometry.parameters.height;
         const openingBottom = (59.5 - position.y + (CASTLE_GROUND_HEIGHT + 0.1) / 2) / extensionScale;
         const openingGeometry = passageAxis === 'x'
@@ -153,10 +232,21 @@ export function createCastle(scene) {
         opening.position.y = openingBottom + 20 / 2;
         opening.updateMatrix();
 
+        let openingCSG = CSG.fromMesh(opening);
+        if (slit) {
+            openingCSG = openingCSG.union(createArchedSlit(
+                slit.x,
+                slit.z,
+                slit.rotationY,
+                slit.wallDepth,
+                slit.springY
+            ));
+        }
+
         const base = new THREE.Mesh(geometry, castleMaterial);
         base.updateMatrix();
         const block = CSG.toMesh(
-            CSG.fromMesh(base).subtract(CSG.fromMesh(opening)),
+            CSG.fromMesh(base).subtract(openingCSG),
             new THREE.Matrix4()
         );
         block.material = castleMaterial;
@@ -199,7 +289,10 @@ export function createCastle(scene) {
     var rightWallGeometry2 = new THREE.BoxGeometry(50, 60, 10);
     var rightWallGeometry3 = new THREE.BoxGeometry(45, 60, 10);
 
-    let backWall = new THREE.Mesh(wallGeometry, castleMaterial2);
+    let backWall = new THREE.Mesh(
+        createWallWithSlits(wallGeometry, [-70, -27, 27, 70]),
+        castleMaterial2
+    );
     backWall.position.set(0.0, wallGeometry.parameters.height / 2, 100.0);
     externalGroundedStructures.push(backWall);
     castleRoot.add(backWall);
@@ -207,21 +300,30 @@ export function createCastle(scene) {
     createWallMerlons(backWall.position, wallGeometry.parameters.width, wallGeometry.parameters.depth, wallGeometry.parameters.height, 0, null, 1, 0, true, 0, [[-25, 25]], [[-107.5, -75], [75, 107.5]]);
 
     let frontWallGeometry = new THREE.BoxGeometry(97.5, 60, 25);
-    let frontWallLeft = new THREE.Mesh(frontWallGeometry, castleMaterial2);
+    let frontWallLeft = new THREE.Mesh(
+        createWallWithSlits(frontWallGeometry, [-8, 15]),
+        castleMaterial2
+    );
     frontWallLeft.position.set(-58.75, frontWallGeometry.parameters.height / 2, -100.0);
     externalGroundedStructures.push(frontWallLeft);
     castleRoot.add(frontWallLeft);
     walls.push(frontWallLeft);
     createWallMerlons(frontWallLeft.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1, 2, true, 6, [], [[-48.75, -20]]);
 
-    let frontWallRight = new THREE.Mesh(frontWallGeometry, castleMaterial2);
+    let frontWallRight = new THREE.Mesh(
+        createWallWithSlits(frontWallGeometry, [-15, 8]),
+        castleMaterial2
+    );
     frontWallRight.position.set(58.75, frontWallGeometry.parameters.height / 2, -100.0);
     externalGroundedStructures.push(frontWallRight);
     castleRoot.add(frontWallRight);
     walls.push(frontWallRight);
     createWallMerlons(frontWallRight.position, frontWallGeometry.parameters.width, frontWallGeometry.parameters.depth, frontWallGeometry.parameters.height, 0, null, -1, 2, false, -6, [], [[20, 48.75]]);
 
-    let leftWalls = new THREE.Mesh(wallGeometry, castleMaterial2);
+    let leftWalls = new THREE.Mesh(
+        createWallWithSlits(wallGeometry, [-45, 45]),
+        castleMaterial2
+    );
     leftWalls.rotation.y = Math.PI / 2;
     leftWalls.position.set(-100.0, wallGeometry.parameters.height / 2, 0.0);
     externalGroundedStructures.push(leftWalls);
@@ -229,7 +331,10 @@ export function createCastle(scene) {
     walls.push(leftWalls);
     createWallMerlons(leftWalls.position, wallGeometry.parameters.width, wallGeometry.parameters.depth, wallGeometry.parameters.height, leftWalls.rotation.y, null, -1, 0, true, 0, [[-25, 25]], [[-107.5, -75], [75, 107.5]]);
 
-    let rightWall = new THREE.Mesh(rightWallGeometry, castleMaterial2);
+    let rightWall = new THREE.Mesh(
+        createWallWithSlits(rightWallGeometry, [0]),
+        castleMaterial2
+    );
     rightWall.rotation.y = Math.PI / 2;
     rightWall.position.set(100.0, wallGeometry.parameters.height / 2, 43.75);
     externalGroundedStructures.push(rightWall);
@@ -237,7 +342,10 @@ export function createCastle(scene) {
     walls.push(rightWall);
     createWallMerlons(rightWall.position, rightWallGeometry.parameters.width, rightWallGeometry.parameters.depth, rightWallGeometry.parameters.height, rightWall.rotation.y, null, 1, 0, true, 0, [[23.75, 63.75]], [[-63.75, -38.75]]);
 
-    let rightWall2 = new THREE.Mesh(rightWallGeometry2, castleMaterial2);
+    let rightWall2 = new THREE.Mesh(
+        createWallWithSlits(rightWallGeometry2, [0]),
+        castleMaterial2
+    );
     rightWall2.rotation.y = Math.PI / 2;
     rightWall2.position.set(110.0, wallGeometry.parameters.height / 2, -40.0);
     externalGroundedStructures.push(rightWall2);
@@ -263,17 +371,38 @@ export function createCastle(scene) {
     //create side structures
     //
     var sideStructureGeometry = new THREE.BoxGeometry(39.5, 90, 40);
-    let sideStructure = createWallPassageBlock(sideStructureGeometry, new THREE.Vector3(107.5, sideStructureGeometry.parameters.height / 2, 0), 'z', 15, -7.5);
+    let sideStructure = createWallPassageBlock(
+        sideStructureGeometry,
+        new THREE.Vector3(107.5, sideStructureGeometry.parameters.height / 2, 0),
+        'z',
+        15,
+        -7.5,
+        { x: 0, z: 0, rotationY: Math.PI / 2, wallDepth: sideStructureGeometry.parameters.width, springY: 32 }
+    );
     externalGroundedStructures.push(sideStructure);
     castleRoot.add(sideStructure);
     walls.push(sideStructure);
 
-    sideStructure = createWallPassageBlock(sideStructureGeometry, new THREE.Vector3(-107.5, sideStructureGeometry.parameters.height / 2, 0), 'z', 15, 7.5);
+    sideStructure = createWallPassageBlock(
+        sideStructureGeometry,
+        new THREE.Vector3(-107.5, sideStructureGeometry.parameters.height / 2, 0),
+        'z',
+        15,
+        7.5,
+        { x: 0, z: 0, rotationY: Math.PI / 2, wallDepth: sideStructureGeometry.parameters.width, springY: 32 }
+    );
     externalGroundedStructures.push(sideStructure);
     castleRoot.add(sideStructure);
     walls.push(sideStructure);
 
-    sideStructure = createWallPassageBlock(sideStructureGeometry, new THREE.Vector3(0, sideStructureGeometry.parameters.height / 2, 107.5), 'x', 15, -7.5);
+    sideStructure = createWallPassageBlock(
+        sideStructureGeometry,
+        new THREE.Vector3(0, sideStructureGeometry.parameters.height / 2, 107.5),
+        'x',
+        15,
+        -7.5,
+        { x: 0, z: 0, rotationY: 0, wallDepth: sideStructureGeometry.parameters.depth, springY: 32 }
+    );
     externalGroundedStructures.push(sideStructure);
     castleRoot.add(sideStructure);
     walls.push(sideStructure);
@@ -654,7 +783,6 @@ export function createCastle(scene) {
     walls.push(roomCeilingRight);
 
     createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, 82.5, 0, 15);
-    createStair(30, 20, 20, 50, roomSideWallGeometry.parameters.height, -77.5, 180, 15);
 
     var roomCeilingLeft = new THREE.Mesh(roomCeilingGeometry, castleMaterial2);
     roomCeilingLeft.position.set(-67.5, roomSideWallGeometry.parameters.height - roomCeilingGeometry.parameters.height / 2, 0);
@@ -662,7 +790,6 @@ export function createCastle(scene) {
     walls.push(roomCeilingLeft);
 
     createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, 82.5, 0, 15);
-    createStair(30, 20, 20, -50, roomSideWallGeometry.parameters.height, -77.5, 180, 15);
     //
     //end rooms
 
@@ -686,13 +813,13 @@ export function createCastle(scene) {
     castleRoot.add(castleGround);
 
     var externalGroundGeometry = new THREE.BoxGeometry(30, 8, 115);
-    var externalGround = new THREE.Mesh(externalGroundGeometry, castleGroundMaterial);
+    var externalGround = new THREE.Mesh(externalGroundGeometry, externalGroundMaterial);
     externalGround.position.set(0.0, -CASTLE_GROUND_HEIGHT - 0.1 + 8 / 2, -100 - 115 / 2);
     castleRoot.add(externalGround);
     walls.push(externalGround);
 
     var externalGroundGeometry2 = new THREE.CylinderGeometry(35, 35, 8, 8, 1, false, Math.PI / 8);
-    var externalGround2 = new THREE.Mesh(externalGroundGeometry2, castleGroundMaterial);
+    var externalGround2 = new THREE.Mesh(externalGroundGeometry2, externalGroundMaterial);
     externalGround2.position.set(0.0, -CASTLE_GROUND_HEIGHT - 0.1 + 8 / 2, -100 - 135 - 35 * Math.cos(Math.PI / 8));
     castleRoot.add(externalGround2);
     walls.push(externalGround2);
