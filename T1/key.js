@@ -69,5 +69,20 @@ export function createKeys({ scene, counterElement }) {
         return collected;
     }
 
-    return { spawn, update, getCount };
+    function consume(count) {
+        if (collected < count) return false;
+
+        collected -= count;
+        updateCounter();
+        return true;
+    }
+
+    function collectAll() {
+        for (const key of keys) scene.remove(key);
+        collected += keys.length;
+        keys.length = 0;
+        updateCounter();
+    }
+
+    return { spawn, update, getCount, consume, collectAll };
 }

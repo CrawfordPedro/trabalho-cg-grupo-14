@@ -16,9 +16,14 @@ export function createPlayer({
     plane,
     castleGround,
     bridge,
+    centralPlatform,
+    pillarCollisionObjects = [],
     updateDoors,
+    collectAllKeys,
     enemies = []
 }) {
+    const movementCollisionObjects = walls.concat(pillarCollisionObjects);
+    const groundSurfaces = [plane, castleGround, bridge, centralPlatform].filter(Boolean);
     const raycaster = new THREE.Raycaster(
         new THREE.Vector3(),
         new THREE.Vector3(0, -1, 0).normalize(),
@@ -527,13 +532,15 @@ export function createPlayer({
         return rampHit ? rampHit.point.y : null;
     }
 
-    //Cria tecla pra trocar de câmera
+    // Atalhos de câmera e eliminação de monstros
     window.addEventListener("keydown", (event) => {
-
-        if (event.key.toLowerCase() === "c") {
+        if (event.code === "KeyK") {
+            if (event.repeat) return;
+            for (const enemy of enemies) enemy.kill();
+            collectAllKeys();
+        } else if (event.key.toLowerCase() === "c") {
             toggleCamera();
         }
-
     });
 
     //Animação e movimento para ambas as câmeras
@@ -547,7 +554,7 @@ export function createPlayer({
             // PRIMEIRA PESSOA
             // ============================
             raycaster.ray.origin.copy(controls.object.position);
-            const isIntersectingGround = raycaster.intersectObjects([plane, castleGround, bridge]).length > 0;
+            const isIntersectingGround = raycaster.intersectObjects(groundSurfaces).length > 0;
             const isIntersectingWalls = raycaster.intersectObjects(walls).length > 0;
 
             const forward = new THREE.Vector3();
@@ -574,7 +581,7 @@ export function createPlayer({
                     desiredMove.clone().normalize(),
                     0,
                     collisionRadius + desiredMove.length() + 0.25
-                ).intersectObjects(walls, false)[0];
+                ).intersectObjects(movementCollisionObjects, false)[0];
 
                 if (!wallHit) {
                     camera.position.add(desiredMove);
@@ -591,7 +598,7 @@ export function createPlayer({
                             slideVector.clone().normalize(),
                             0,
                             collisionRadius + slideVector.length() + 0.25
-                        ).intersectObjects(walls, false)[0];
+                        ).intersectObjects(movementCollisionObjects, false)[0];
 
                         if (!slideHit) {
                             camera.position.add(slideVector);
