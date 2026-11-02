@@ -50,8 +50,8 @@ window.addEventListener('keydown', (event) => {
 });
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1000);
-camera.position.set(-5, 5 + CASTLE_GROUND_HEIGHT, -5);
-camera.lookAt(new THREE.Vector3(0, 5 + CASTLE_GROUND_HEIGHT, 0));
+camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
+camera.lookAt(new THREE.Vector3(0, 5.2 + CASTLE_GROUND_HEIGHT, 0));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
 
 const castle = createCastle(scene);
@@ -73,6 +73,11 @@ const player = createPlayer({
 
 //chaves: cada inimigo morto deixa uma esfera brilhante que o jogador pode pegar
 const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyK' || event.repeat) return;
+
+    keys.toggleAll(enemies.length);
+});
 
 //inimigos: duas variações (vermelho com 3 de vida, azul com 5)
 // y é a altura do chão onde o inimigo nasce, relativa ao chão do castelo
