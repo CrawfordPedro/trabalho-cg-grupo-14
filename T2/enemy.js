@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from '../build/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const enemySize = new THREE.Vector3(3, 5, 3);
 const enemySpeed = 12;

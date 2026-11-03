@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
     initRenderer,
     onWindowResize,
-} from '../libs/util/util.js';
+} from './util.js';
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
 import { createEnemy, ENEMY_TYPES } from './enemy.js';

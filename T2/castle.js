@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CSG } from '../libs/other/CSGMesh.js';
-import { createGroundPlaneXZ } from '../libs/util/util.js';
+import { CSG } from './vendor/CSGMesh.js';
+import { createGroundPlaneXZ } from './util.js';
 
 export const CASTLE_GROUND_HEIGHT = 10;
 

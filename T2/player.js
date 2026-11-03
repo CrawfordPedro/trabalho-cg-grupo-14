@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { OrbitControls } from '../build/jsm/controls/OrbitControls.js';
-import { PointerLockControls } from '../build/jsm/controls/PointerLockControls.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CASTLE_GROUND_HEIGHT } from './castle.js';
-import { OBJLoader } from '../build/jsm/loaders/OBJLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
 const playerHeight = 5;
 const walkSpeed = 20;
