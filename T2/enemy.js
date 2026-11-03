@@ -14,8 +14,6 @@ const lightDistance = 30;     // alcance da luz interna
 const healthBarWidth = 3;
 const healthBarHeight = 0.4;
 
-// Variações de inimigo: cada uma tem modelo, cor da luz e vida diferentes.
-// modelRotationY corrige para onde o modelo está virado (a frente deve ser +Z)
 export const ENEMY_TYPES = {
     red: {
         model: './assets/models/Slime/Slime.glb',
@@ -44,17 +42,11 @@ function loadModel(url) {
 
 export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red, onDeath }) {
 
-    // Grupo raiz: a origem fica nos pés do inimigo
     const enemy = new THREE.Group();
     enemy.position.copy(position);
     scene.add(enemy);
 
-    // Caixa invisível usada só para detectar os acertos dos virotes
-    // (bem mais barato que testar contra a malha detalhada do modelo)
-    const body = new THREE.Mesh(
-        new THREE.BoxGeometry(enemySize.x, enemySize.y, enemySize.z),
-        new THREE.MeshBasicMaterial()
-    );
+    const body = new THREE.Mesh(new THREE.BoxGeometry(enemySize.x, enemySize.y, enemySize.z), new THREE.MeshBasicMaterial());
     body.position.y = enemySize.y / 2;
     body.visible = false;
     enemy.add(body);
@@ -166,11 +158,7 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
 
         // Não anda para a beirada: precisa haver chão logo à frente
         const reach = enemySize.x / 2 + distance;
-        rayOrigin.set(
-            enemy.position.x + direction.x * reach,
-            enemy.position.y + maxStep,
-            enemy.position.z + direction.z * reach
-        );
+        rayOrigin.set(enemy.position.x + direction.x * reach, enemy.position.y + maxStep, enemy.position.z + direction.z * reach);
         groundRaycaster.set(rayOrigin, down);
         const groundAhead = groundRaycaster.intersectObjects(grounds, true)[0];
         return groundAhead !== undefined && groundAhead.point.y >= enemy.position.y - maxDrop;
@@ -179,11 +167,8 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     // Tenta andar no eixo X e no eixo Z separadamente,
     // assim o inimigo desliza pela parede em vez de travar
     function moveWithCollision(move) {
-        const stepX = new THREE.Vector3(Math.sign(move.x), 0, 0);
-        const stepZ = new THREE.Vector3(0, 0, Math.sign(move.z));
-
-        if (move.x !== 0 && canMove(stepX, Math.abs(move.x))) enemy.position.x += move.x;
-        if (move.z !== 0 && canMove(stepZ, Math.abs(move.z))) enemy.position.z += move.z;
+        if (move.x !== 0 && canMove(new THREE.Vector3(Math.sign(move.x), 0, 0), Math.abs(move.x))) enemy.position.x += move.x;
+        if (move.z !== 0 && canMove(new THREE.Vector3(0, 0, Math.sign(move.z)), Math.abs(move.z))) enemy.position.z += move.z;
     }
 
     // Gravidade: encontra o chão logo abaixo e cai até ele

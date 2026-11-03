@@ -10,11 +10,9 @@ import { createKeys } from './key.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
-const material = new THREE.MeshLambertMaterial({ color: "rgb(255, 1, 1)" });
 
 //luz geral
-let ambientColor = "rgb(255, 255, 255)";
-let ambientLight = new THREE.AmbientLight(ambientColor, 0.3);
+const ambientLight = new THREE.AmbientLight("rgb(255, 255, 255)", 0.3);
 ambientLight.castShadow = false;
 scene.add(ambientLight);
 //é dia?
@@ -47,15 +45,12 @@ camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
 
 const castle = createCastle(scene);
-// Preenchido mais abaixo; o jogador usa para detectar acertos dos virotes
 const enemies = [];
-// Chaves deixadas pelos inimigos; a tecla K alterna temporariamente o contador.
 const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
 const player = createPlayer({
     scene,
     renderer,
     camera,
-    material,
     walls: castle.walls,
     ramps: castle.ramps,
     plane: castle.plane,
@@ -69,18 +64,17 @@ const player = createPlayer({
 
 //inimigos: duas variações (vermelho com 3 de vida, azul com 5)
 // y é a altura do chão onde o inimigo nasce, relativa ao chão do castelo
-const WALL_TOP = 60;
 const enemySpawns = [
     // em cima da muralha do fundo (passarela entre as ameias e o pátio)
-    { x: -70, y: WALL_TOP, z: 96, type: ENEMY_TYPES.red },
+    { x: -70, y: 60, z: 96, type: ENEMY_TYPES.red, defeated: false },
     // sala da esquerda
     // { x: -62, y: 0, z: -50, type: ENEMY_TYPES.red },
-    { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue },
+    { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue, defeated: false },
     // sala da direita (fora do piso circular do centro)
     // { x: 67.5, y: 0, z: -50, type: ENEMY_TYPES.blue },
-    { x: 67.5, y: 0, z: 50, type: ENEMY_TYPES.red },
+    { x: 67.5, y: 0, z: 50, type: ENEMY_TYPES.red, defeated: false },
     // na frente do castelo, sobre a ponte amarela
-    { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue },
+    { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue, defeated: false },
 ];
 
 window.addEventListener('keydown', (event) => {
@@ -91,13 +85,18 @@ window.addEventListener('keydown', (event) => {
 
 function spawnEnemies() {
     for (const spawn of enemySpawns) {
+        if (spawn.defeated) continue;
+
         enemies.push(createEnemy({
             scene,
             walls: castle.walls,
             grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
             position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
             type: spawn.type,
-            onDeath: (position) => keys.spawn(position)
+            onDeath: (position) => {
+                spawn.defeated = true;
+                keys.spawn(position);
+            }
         }));
     }
 }
@@ -123,7 +122,7 @@ if (!dia) {
 }
 
 scene.traverse((obj) => {
-    if (obj.isMesh) {
+    if (obj.isMesh && !obj.userData.collisionOnly) {
         obj.castShadow = true;
         obj.receiveShadow = true;
     }

@@ -15,7 +15,6 @@ export function createPlayer({
     scene,
     renderer,
     camera,
-    material,
     walls,
     ramps,
     plane,
@@ -28,12 +27,7 @@ export function createPlayer({
 }) {
     const movementCollisionObjects = walls.concat(pillarCollisionObjects);
     const groundSurfaces = [plane, castleGround, bridge, centralPlatform].filter(Boolean);
-    const raycaster = new THREE.Raycaster(
-        new THREE.Vector3(),
-        new THREE.Vector3(0, -1, 0).normalize(),
-        0,
-        playerHeight + maxStepHeight + 0.1
-    );
+    const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, playerHeight + maxStepHeight + 0.1);
     let cameraMode = 'firstPerson';
     let orbit;
 
@@ -87,24 +81,23 @@ export function createPlayer({
                 // Calcula as dimensões do modelo
                 const box = new THREE.Box3().setFromObject(object);
 
-                const center = box.getCenter(new THREE.Vector3());
                 const size = box.getSize(new THREE.Vector3());
 
                 // Centraliza o modelo
-                object.position.sub(center);
+                object.position.sub(box.getCenter(new THREE.Vector3()));
 
                 // Ajusta a escala
-                const maxDimension = Math.max(
-                    size.x,
-                    size.y,
-                    size.z
-                );
-
-                const scale = 1.5 / maxDimension;
-
+                const scale = 1.5 / Math.max(size.x, size.y, size.z);
                 object.scale.setScalar(scale);
-
                 object.rotation.y = Math.PI;
+
+                const bolt = object.getObjectByName('bolt');
+                if (!bolt) {
+                    console.error('Componente "bolt" não encontrado no modelo da besta.');
+                    return;
+                }
+                bolt.position.set(-0.112, 0.032, -0.015);
+
                 // Adiciona a besta ao grupo
                 gun.add(object);
 
@@ -122,10 +115,7 @@ export function createPlayer({
             },
 
             function (xhr) {
-                console.log(
-                    'Carregamento:',
-                    (xhr.loaded / xhr.total * 100).toFixed(2) + '%'
-                );
+                console.log('Carregamento:', (xhr.loaded / xhr.total * 100).toFixed(2) + '%');
             },
 
             function (error) {
@@ -140,6 +130,8 @@ export function createPlayer({
     //create bullets
     const bullets = [];
     const bulletSpeed = 100;
+    const shotCooldownDuration = 0.4;
+    let shotCooldownRemaining = 0;
 
     const bulletRaycaster = new THREE.Raycaster();
     const bulletDirection = new THREE.Vector3();
@@ -159,10 +151,7 @@ export function createPlayer({
         bullet.userData.previousPosition = origin.clone();
 
         // Orienta o virote na direção do movimento
-        bullet.quaternion.setFromUnitVectors(
-            new THREE.Vector3(0, 0, -1),
-            bullet.userData.direction
-        );
+        bullet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), bullet.userData.direction);
 
         scene.add(bullet);
 
@@ -173,12 +162,7 @@ export function createPlayer({
         const bolt = new THREE.Group();
 
         // Haste do virote
-        const shaftGeometry = new THREE.CylinderGeometry(
-            0.025, // raio superior
-            0.025, // raio inferior
-            0.8,   // comprimento
-            8
-        );
+        const shaftGeometry = new THREE.CylinderGeometry(0.025, 0.025, 0.8, 8);
 
         const shaftMaterial = new THREE.MeshStandardMaterial({
             color: 0x795438,
@@ -231,7 +215,7 @@ export function createPlayer({
 
     function shoot() {
 
-        if (cameraMode !== 'firstPerson') return;
+        if (cameraMode !== 'firstPerson' || shotCooldownRemaining > 0) return;
 
         // Verifica se a besta já foi carregada
         if (!pontaDaArma) return;
@@ -243,9 +227,11 @@ export function createPlayer({
         shotDirection.y += 0.02;
 
         createBullet(pontaDaArmaPosition, shotDirection, camera.position);
+        shotCooldownRemaining = shotCooldownDuration;
     }
 
     function updateBullets(delta) {
+        shotCooldownRemaining = Math.max(0, shotCooldownRemaining - delta);
 
         for (let i = bullets.length - 1; i >= 0; i--) {
 
@@ -265,10 +251,7 @@ export function createPlayer({
             const nextPosition = bullet.position.clone().addScaledVector(bulletDirection, movementDistance);
             const segment = nextPosition.clone().sub(previousPosition);
 
-            bulletRaycaster.set(
-                previousPosition,
-                segment.clone().normalize()
-            );
+            bulletRaycaster.set(previousPosition, segment.clone().normalize());
 
             bulletRaycaster.far = segment.length() + 0.5;
 
@@ -589,12 +572,7 @@ export function createPlayer({
             if (moveLeft) desiredMove.addScaledVector(right, movementSpeed * delta);
 
             if (desiredMove.lengthSq() > 0) {
-                const wallHit = new THREE.Raycaster(
-                    camera.position.clone(),
-                    desiredMove.clone().normalize(),
-                    0,
-                    collisionRadius + desiredMove.length() + 0.25
-                ).intersectObjects(movementCollisionObjects, false)[0];
+                const wallHit = new THREE.Raycaster(camera.position.clone(), desiredMove.clone().normalize(), 0, collisionRadius + desiredMove.length() + 0.25).intersectObjects(movementCollisionObjects, false)[0];
 
                 if (!wallHit) {
                     camera.position.add(desiredMove);
@@ -606,12 +584,7 @@ export function createPlayer({
                     if (wallTangent.lengthSq() > 0) {
                         const slideDir = wallTangent.dot(desiredMove.clone().setY(0)) >= 0 ? wallTangent : wallTangent.clone().multiplyScalar(-1);
                         const slideVector = slideDir.multiplyScalar(desiredMove.length());
-                        const slideHit = new THREE.Raycaster(
-                            camera.position.clone(),
-                            slideVector.clone().normalize(),
-                            0,
-                            collisionRadius + slideVector.length() + 0.25
-                        ).intersectObjects(movementCollisionObjects, false)[0];
+                        const slideHit = new THREE.Raycaster(camera.position.clone(), slideVector.clone().normalize(), 0, collisionRadius + slideVector.length() + 0.25).intersectObjects(movementCollisionObjects, false)[0];
 
                         if (!slideHit) {
                             camera.position.add(slideVector);
