@@ -62,18 +62,10 @@ const player = createPlayer({
     enemies
 });
 
-//inimigos: duas variações (vermelho com 3 de vida, azul com 5)
-// y é a altura do chão onde o inimigo nasce, relativa ao chão do castelo
 const enemySpawns = [
-    // em cima da muralha do fundo (passarela entre as ameias e o pátio)
     { x: -70, y: 60, z: 96, type: ENEMY_TYPES.red, defeated: false },
-    // sala da esquerda
-    // { x: -62, y: 0, z: -50, type: ENEMY_TYPES.red },
     { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue, defeated: false },
-    // sala da direita (fora do piso circular do centro)
-    // { x: 67.5, y: 0, z: -50, type: ENEMY_TYPES.blue },
     { x: 67.5, y: 0, z: 50, type: ENEMY_TYPES.red, defeated: false },
-    // na frente do castelo, sobre a ponte amarela
     { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue, defeated: false },
 ];
 
