@@ -23,23 +23,25 @@ function createDirectionalLight(color, intensity, shadowIntensity) {
     light.castShadow = true;
     light.shadow.intensity = shadowIntensity;
     light.shadow.mapSize.set(2048, 2048);
-    light.shadow.camera.left = -300;
-    light.shadow.camera.right = 300;
-    light.shadow.camera.top = 300;
-    light.shadow.camera.bottom = -300;
-    light.shadow.camera.near = 0.5;
-    light.shadow.camera.far = 600;
+    light.shadow.camera.left = -900;
+    light.shadow.camera.right = 900;
+    light.shadow.camera.top = 900;
+    light.shadow.camera.bottom = -900;
+    light.shadow.camera.near = 2.0;
+    light.shadow.camera.far = 1200;
     light.shadow.camera.updateProjectionMatrix();
     return light;
 }
 
 const dayLight = createDirectionalLight("rgb(255, 244, 220)", 5.0, 0.35);
+//const opositeDayLight = createDirectionalLight("rgb(255, 244, 220)", 5.0, 0.35);
 const nightLight = createDirectionalLight("rgb(61, 75, 79)", 6.0, 1);
+//const opositeNightLight = createDirectionalLight("rgb(61, 75, 79)", 0.5, 1);
 dayLight.visible = dia;
 nightLight.visible = !dia;
 scene.add(dayLight, nightLight);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1000);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 2.0, 1200);
 camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
 camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
