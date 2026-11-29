@@ -32,14 +32,14 @@ function createDirectionalLight(color, intensity, shadowIntensity) {
     light.shadow.camera.updateProjectionMatrix();
     return light;
 }
-
+const oppositeLight = new THREE.DirectionalLight("rgb(255, 244, 220)", 0.5);
+oppositeLight.position.set(-150, 500, -200);
+oppositeLight.castShadow = false;
 const dayLight = createDirectionalLight("rgb(255, 244, 220)", 5.0, 0.35);
-//const opositeDayLight = createDirectionalLight("rgb(255, 244, 220)", 5.0, 0.35);
-const nightLight = createDirectionalLight("rgb(61, 75, 79)", 6.0, 1);
-//const opositeNightLight = createDirectionalLight("rgb(61, 75, 79)", 0.5, 1);
+const nightLight = createDirectionalLight("rgb(61, 75, 79)", 5.0, 1);
 dayLight.visible = dia;
 nightLight.visible = !dia;
-scene.add(dayLight, nightLight);
+scene.add(dayLight, nightLight, oppositeLight);
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 2.0, 1200);
 camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
