@@ -34,6 +34,11 @@ export function createPlayer({
 
     let gun;
     let pontaDaArma;
+    let loadedBolt;
+
+    const boltShaftRadius = 0.025;
+    const boltShaftLength = 0.8;
+    const boltNockLength = 0.04;
 
     const cameraDirection = new THREE.Vector3();
     const pontaDaArmaPosition = new THREE.Vector3();
@@ -79,19 +84,37 @@ export function createPlayer({
                 object.scale.setScalar(scale);
                 object.rotation.y = Math.PI;
 
-                const bolt = object.getObjectByName('bolt');
-                if (!bolt) {
-                    console.error('Componente "bolt" não encontrado no modelo da besta.');
-                    return;
-                }
-                bolt.position.set(-0.112, 0.032, -0.015);
+                // o virote que vem no OBJ é minúsculo e não combina com o dardo disparado,
+                // então ele é escondido e substituído pelo mesmo dardo feito no three.js
+                const modelBolt = object.getObjectByName('bolt');
+                if (modelBolt) modelBolt.visible = false;
 
                 gun.add(object);
 
+                // caixas do corpo e da trava (nut) no espaço local da arma
+                object.updateMatrix();
+                const localBox = (name) => {
+                    const part = object.getObjectByName(name);
+                    if (!part) return null;
+                    part.updateMatrix();
+                    part.geometry.computeBoundingBox();
+                    const matrix = new THREE.Matrix4().multiplyMatrices(object.matrix, part.matrix);
+                    return part.geometry.boundingBox.clone().applyMatrix4(matrix);
+                };
+                const bodyBox = localBox('body');
+                const nutBox = localBox('nut');
+
+                // dardo apoiado no topo do trilho, com a traseira encostada na trava
+                // (no espaço da arma, a frente é -z)
+                const railTop = bodyBox ? bodyBox.max.y : 0;
+                const rearZ = nutBox ? nutBox.min.z : 0.2;
+                loadedBolt = createBolt();
+                loadedBolt.position.set(0, railTop + boltShaftRadius, rearZ - boltNockLength - boltShaftLength / 2);
+                gun.add(loadedBolt);
+
+                // o dardo disparado nasce exatamente onde o dardo carregado está
                 pontaDaArma = new THREE.Object3D();
-
-                pontaDaArma.position.set(0, 0, -0.8);
-
+                pontaDaArma.position.copy(loadedBolt.position);
                 gun.add(pontaDaArma);
 
                 console.log('Besta OBJ carregada!');
@@ -137,38 +160,105 @@ export function createPlayer({
         bullets.push(bullet);
     }
 
+    // geometrias e materiais do dardo são criados uma única vez e compartilhados
+    // por todos os dardos (o carregado na besta e os disparados)
+    const boltParts = createBoltParts();
+
+    function createBoltParts() {
+        const r = boltShaftRadius;
+        const halfShaft = boltShaftLength / 2;
+
+        // no espaço do dardo, a frente (ponta) é -z e a traseira é +z
+        const shaft = new THREE.CylinderGeometry(r, r * 0.9, boltShaftLength, 12).rotateX(Math.PI / 2);
+
+        // anel metálico que prende a ponta à haste
+        const ferruleLength = 0.05;
+        const ferrule = new THREE.CylinderGeometry(r * 1.05, r * 1.25, ferruleLength, 12)
+            .rotateX(Math.PI / 2)
+            .translate(0, 0, -halfShaft - ferruleLength / 2 + 0.01);
+
+        // ponta em lâmina: cone de 4 faces achatado, formando um losango afiado
+        const headLength = 0.22;
+        const head = new THREE.ConeGeometry(0.065, headLength, 4)
+            .rotateX(-Math.PI / 2)
+            .scale(1, 0.28, 1)
+            .translate(0, 0, -halfShaft - ferruleLength - headLength / 2 + 0.01);
+
+        // encaixe traseiro (nock), onde a corda empurra o dardo
+        const nock = new THREE.CylinderGeometry(r * 1.15, r * 1.15, boltNockLength, 12)
+            .rotateX(Math.PI / 2)
+            .translate(0, 0, halfShaft + boltNockLength / 2);
+
+        // pena (vane): perfil curvo desenhado em 2D (x = ao longo da haste, y = altura)
+        const vaneLength = 0.2;
+        const vaneHeight = 0.065;
+        const vaneShape = new THREE.Shape();
+        vaneShape.moveTo(0, 0);
+        vaneShape.quadraticCurveTo(vaneLength * 0.55, vaneHeight * 0.15, vaneLength * 0.85, vaneHeight);
+        vaneShape.lineTo(vaneLength, vaneHeight);
+        vaneShape.lineTo(vaneLength, 0);
+        vaneShape.lineTo(0, 0);
+        const vaneStart = halfShaft - 0.03 - vaneLength;
+        const vane = new THREE.ShapeGeometry(vaneShape, 8)
+            .rotateY(-Math.PI / 2)
+            .translate(0, r * 0.9, vaneStart);
+
+        // amarrações de linha nas duas pontas da empenagem
+        const bindingLength = 0.018;
+        const binding = new THREE.CylinderGeometry(r * 1.08, r * 1.08, bindingLength, 12).rotateX(Math.PI / 2);
+        const bindingPositions = [vaneStart - bindingLength / 2, vaneStart + vaneLength + bindingLength / 2];
+
+        const wood = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.7 });
+        const steel = new THREE.MeshStandardMaterial({
+            color: 0xb8bec4,
+            metalness: 0.9,
+            roughness: 0.3,
+            flatShading: true
+        });
+        const darkMetal = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.7, roughness: 0.45 });
+        const thread = new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.9 });
+        const cockFeather = new THREE.MeshStandardMaterial({ color: 0xa8231c, roughness: 0.85, side: THREE.DoubleSide });
+        const feather = new THREE.MeshStandardMaterial({ color: 0xf1ead8, roughness: 0.85, side: THREE.DoubleSide });
+
+        return {
+            shaft, ferrule, head, nock, vane, binding, bindingPositions,
+            wood, steel, darkMetal, thread, cockFeather, feather
+        };
+    }
+
     function createBolt() {
+        const p = boltParts;
         const bolt = new THREE.Group();
 
-        const shaftGeometry = new THREE.CylinderGeometry(0.025, 0.025, 0.8, 8);
+        bolt.add(new THREE.Mesh(p.shaft, p.wood));
+        bolt.add(new THREE.Mesh(p.ferrule, p.darkMetal));
+        bolt.add(new THREE.Mesh(p.head, p.steel));
+        bolt.add(new THREE.Mesh(p.nock, p.darkMetal));
 
-        const shaftMaterial = new THREE.MeshStandardMaterial({
-            color: 0x795438,
-            roughness: 0.8
+        for (const z of p.bindingPositions) {
+            const binding = new THREE.Mesh(p.binding, p.thread);
+            binding.position.z = z;
+            bolt.add(binding);
+        }
+
+        // três penas a 120°: a de cima (pena-guia) tem cor diferente
+        for (let k = 0; k < 3; k++) {
+            const vane = new THREE.Mesh(p.vane, k === 0 ? p.cockFeather : p.feather);
+            vane.rotation.z = k * (2 * Math.PI / 3);
+            bolt.add(vane);
+        }
+
+        bolt.traverse((child) => {
+            if (child.isMesh) child.castShadow = true;
         });
-
-        const shaft = new THREE.Mesh(shaftGeometry, shaftMaterial);
-
-        shaft.rotation.x = Math.PI / 2;
-
-        bolt.add(shaft);
-
-        const tipGeometry = new THREE.ConeGeometry(0.06, 0.18, 8);
-
-        const tipMaterial = new THREE.MeshStandardMaterial({
-            color: 0x777777,
-            metalness: 0.8,
-            roughness: 0.3
-        });
-
-        const tip = new THREE.Mesh(tipGeometry, tipMaterial);
-
-        tip.rotation.x = -Math.PI / 2;
-        tip.position.z = -0.48;
-
-        bolt.add(tip);
 
         return bolt;
+    }
+
+    // as geometrias/materiais são compartilhados, então basta tirar o dardo da cena
+    function removeBullet(index) {
+        scene.remove(bullets[index]);
+        bullets.splice(index, 1);
     }
 
     renderer.domElement.addEventListener('click', function () {
@@ -197,10 +287,12 @@ export function createPlayer({
 
         createBullet(pontaDaArmaPosition, shotDirection, camera.position);
         shotCooldownRemaining = shotCooldownDuration;
+        if (loadedBolt) loadedBolt.visible = false;
     }
 
     function updateBullets(delta) {
         shotCooldownRemaining = Math.max(0, shotCooldownRemaining - delta);
+        if (loadedBolt && shotCooldownRemaining === 0) loadedBolt.visible = true;
 
         for (let i = bullets.length - 1; i >= 0; i--) {
 
@@ -236,21 +328,7 @@ export function createPlayer({
 
                 bullet.position.copy(collision.point);
 
-                scene.remove(bullet);
-
-                bullet.traverse((child) => {
-                    if (child.isMesh) {
-                        child.geometry.dispose();
-
-                        if (Array.isArray(child.material)) {
-                            child.material.forEach(material => material.dispose());
-                        } else {
-                            child.material.dispose();
-                        }
-                    }
-                });
-
-                bullets.splice(i, 1);
+                removeBullet(i);
 
                 continue;
             }
@@ -260,21 +338,7 @@ export function createPlayer({
 
             if (bullet.position.distanceTo(camera.position) > 1000) {
 
-                scene.remove(bullet);
-
-                bullet.traverse((child) => {
-                    if (child.isMesh) {
-                        child.geometry.dispose();
-
-                        if (Array.isArray(child.material)) {
-                            child.material.forEach(material => material.dispose());
-                        } else {
-                            child.material.dispose();
-                        }
-                    }
-                });
-
-                bullets.splice(i, 1);
+                removeBullet(i);
             }
         }
     }
