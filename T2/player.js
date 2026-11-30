@@ -11,13 +11,24 @@ const gravity = 32;
 const jumpVelocity = 18;
 const maxStepHeight = 2;
 const shieldWalkMultiplier = 0.6;
-const shieldBlendSpeed = 14;
 
-// poses do escudo em relação à câmera (o plano near da câmera é 2, então ele fica além disso)
-const shieldRestPosition = new THREE.Vector3(-1.9, -1.55, -3.2);
-const shieldRestRotation = new THREE.Euler(0.25, 0.55, 0.3);
-const shieldActivePosition = new THREE.Vector3(-0.95, -0.35, -3.2);
-const shieldActiveRotation = new THREE.Euler(0, 0.12, 0);
+// troca de armas (besta <-> escudo): na primeira metade da troca uma arma é guardada
+// (desce e sai da tela) e na segunda metade a outra é sacada (sobe até a posição de uso)
+const weaponSwapDuration = 0.4;          // tempo total da troca, em segundos
+const shieldProtectionThreshold = 0.75;  // ponto da troca a partir do qual o escudo já protege
+
+// poses das armas em relação à câmera (o plano near da câmera é 2, então tudo fica além disso)
+// besta: em uso (no centro, embaixo) e guardada (abaixada, com a ponta para baixo, fora da tela)
+const gunReadyPosition = new THREE.Vector3(0, -0.75, -2);
+const gunReadyRotation = new THREE.Euler(0, 0, 0);
+const gunLoweredPosition = new THREE.Vector3(0.3, -2.4, -2);
+const gunLoweredRotation = new THREE.Euler(-0.7, 0, -0.25);
+// escudo: guardado (abaixo da tela, inclinado) e levantado (saindo da base da tela, com o topo
+// logo abaixo da mira, para cobrir a parte de baixo da tela sem esconder os inimigos à frente)
+const shieldLoweredPosition = new THREE.Vector3(-0.6, -2.9, -2.8);
+const shieldLoweredRotation = new THREE.Euler(0.6, 0.2, 0.15);
+const shieldRaisedPosition = new THREE.Vector3(-0.95, -1.05, -2.8);
+const shieldRaisedRotation = new THREE.Euler(0, 0.12, 0);
 
 // Cria o player: câmera em primeira pessoa/órbita, besta, dardos, escudo, movimento e controles
 export function createPlayer({
@@ -57,7 +68,7 @@ export function createPlayer({
 
         gun = new THREE.Group();
 
-        gun.position.set(0, -0.75, -2);
+        gun.position.copy(gunReadyPosition);
 
         camera.add(gun);
         scene.add(camera);
@@ -292,12 +303,13 @@ export function createPlayer({
         }
     });
 
-    // Dispara um dardo a partir da besta na direção da mira (não atira com o escudo levantado)
+    // Dispara um dardo a partir da besta na direção da mira (só com a besta totalmente em mãos)
     function shoot() {
 
         if (cameraMode !== 'firstPerson' || shotCooldownRemaining > 0) return;
 
-        if (shieldHeld) return;
+        // durante a troca de armas ou com o escudo levantado a besta não está em mãos
+        if (weaponSwap > 0) return;
 
         if (!pontaDaArma) return;
 
@@ -370,9 +382,12 @@ export function createPlayer({
 
     let shield;
     let shieldHeld = false;
-    let shieldBlend = 0;
-    const shieldRestQuaternion = new THREE.Quaternion().setFromEuler(shieldRestRotation);
-    const shieldActiveQuaternion = new THREE.Quaternion().setFromEuler(shieldActiveRotation);
+    // progresso da troca de armas: 0 = besta em mãos, 1 = escudo levantado
+    let weaponSwap = 0;
+    const gunReadyQuaternion = new THREE.Quaternion().setFromEuler(gunReadyRotation);
+    const gunLoweredQuaternion = new THREE.Quaternion().setFromEuler(gunLoweredRotation);
+    const shieldLoweredQuaternion = new THREE.Quaternion().setFromEuler(shieldLoweredRotation);
+    const shieldRaisedQuaternion = new THREE.Quaternion().setFromEuler(shieldRaisedRotation);
 
     // Desenha num canvas a textura de tábuas de madeira da parte de trás do escudo
     function createShieldTexture() {
@@ -410,11 +425,15 @@ export function createPlayer({
         return texture;
     }
 
-    // Cria o escudo redondo preso à câmera: tábuas de madeira, aro de metal, faixas de ferro e alça de couro
+    // ==========================================
+    // CRIAR ESCUDO
+    // ==========================================
+    // Cria o escudo redondo preso à câmera (começa guardado, abaixo da tela):
+    // tábuas de madeira, aro de metal, faixas de ferro e alça de couro
     function createShield() {
         shield = new THREE.Group();
-        shield.position.copy(shieldRestPosition);
-        shield.quaternion.copy(shieldRestQuaternion);
+        shield.position.copy(shieldLoweredPosition);
+        shield.quaternion.copy(shieldLoweredQuaternion);
         camera.add(shield);
 
         const radius = 0.95;
@@ -451,23 +470,33 @@ export function createPlayer({
 
     createShield();
 
-    // Anima o escudo entre a pose de descanso (canto da tela) e a pose de defesa (na frente do player)
-    function updateShield(delta) {
-        const target = shieldHeld ? 1 : 0;
-        shieldBlend += (target - shieldBlend) * Math.min(1, shieldBlendSpeed * delta);
+    // Anima a troca de armas: segurando o botão direito, a besta desce e sai da tela e depois o escudo sobe;
+    // ao soltar, o caminho é feito ao contrário (o escudo desce e depois a besta volta)
+    function updateWeapons(delta) {
+        // avança o progresso da troca em velocidade constante, na direção da arma desejada
+        const step = delta / weaponSwapDuration;
+        weaponSwap = shieldHeld ? Math.min(1, weaponSwap + step) : Math.max(0, weaponSwap - step);
 
-        shield.position.lerpVectors(shieldRestPosition, shieldActivePosition, shieldBlend);
-        shield.quaternion.slerpQuaternions(shieldRestQuaternion, shieldActiveQuaternion, shieldBlend);
+        // primeira metade da troca (0 a 0,5): a besta é guardada; segunda metade (0,5 a 1): o escudo sobe.
+        // smoothstep suaviza o começo e o fim de cada movimento (ease-in-out)
+        const gunLowering = THREE.MathUtils.smoothstep(weaponSwap * 2, 0, 1);
+        const shieldRaising = THREE.MathUtils.smoothstep(weaponSwap * 2 - 1, 0, 1);
+
+        gun.position.lerpVectors(gunReadyPosition, gunLoweredPosition, gunLowering);
+        gun.quaternion.slerpQuaternions(gunReadyQuaternion, gunLoweredQuaternion, gunLowering);
+
+        shield.position.lerpVectors(shieldLoweredPosition, shieldRaisedPosition, shieldRaising);
+        shield.quaternion.slerpQuaternions(shieldLoweredQuaternion, shieldRaisedQuaternion, shieldRaising);
     }
 
-    // Botão direito pressionado: levanta o escudo (só em primeira pessoa, com o jogo rodando)
+    // Botão direito pressionado: começa a trocar a besta pelo escudo (só em primeira pessoa, com o jogo rodando)
     document.addEventListener('mousedown', (event) => {
         if (event.button !== 2) return;
         if (gamePaused || gameOver || cameraMode !== 'firstPerson') return;
         shieldHeld = true;
     });
 
-    // Botão direito solto: abaixa o escudo
+    // Botão direito solto: desarma o escudo e começa a voltar para a besta
     document.addEventListener('mouseup', (event) => {
         if (event.button === 2) shieldHeld = false;
     });
@@ -475,9 +504,10 @@ export function createPlayer({
     // Impede o menu de contexto do navegador de abrir ao usar o botão direito
     document.addEventListener('contextmenu', (event) => event.preventDefault());
 
-    // Diz se o escudo está levantado (o dano dos projéteis cai para 1%)
+    // Diz se o escudo está protegendo (o dano dos projéteis cai para 1%): o botão direito precisa estar
+    // pressionado e o escudo já precisa ter subido o suficiente na animação de troca
     function isShieldActive() {
-        return shieldHeld && cameraMode === 'firstPerson';
+        return shieldHeld && weaponSwap >= shieldProtectionThreshold && cameraMode === 'firstPerson';
     }
 
     const controls = new PointerLockControls(camera, renderer.domElement);
@@ -773,13 +803,13 @@ export function createPlayer({
     }
 
 
-    // Atualiza o player a cada quadro: portas, movimento, dardos e escudo
+    // Atualiza o player a cada quadro: portas, movimento, dardos e troca de armas
     function update(delta) {
         updateDoors(camera, cameraMode);
         if (!gamePaused) {
             moveAnimate(delta);
             updateBullets(delta);
-            updateShield(delta);
+            updateWeapons(delta);
         }
     }
 
