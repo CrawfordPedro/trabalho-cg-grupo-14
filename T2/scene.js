@@ -180,7 +180,7 @@ function endGame(result) {
     if (result === 'death') {
         showEndScreen({
             variant: 'death',
-            title: 'Você morreu',
+            title: 'GAME OVER',
             message: 'Os monstros do castelo foram mais fortes desta vez.',
             details
         });
