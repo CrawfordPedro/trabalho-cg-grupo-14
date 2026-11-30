@@ -8,6 +8,8 @@ import { createPlayer } from './player.js';
 import { createEnemy, ENEMY_TYPES } from './enemy.js';
 import { createProjectileManager } from './enemyProjectiles.js';
 import { createKeys } from './key.js';
+import { createPlayerHealth, showEndScreen, formatTime } from './hud.js';
+import { createPortal } from './portal.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -66,10 +68,20 @@ const player = createPlayer({
     enemies
 });
 
-// projéteis disparados pelos inimigos
+let gameOver = false;
+let playTime = 0;
+
+// vida do player e barra de HP; quando zera, o jogo termina com a tela de morte
+const playerHealth = createPlayerHealth({
+    maxHealth: 100,
+    onDeath: () => endGame('death')
+});
+
+// projéteis disparados pelos inimigos; cada acerto tira 10% da vida (1% com o escudo levantado)
 const enemyProjectiles = createProjectileManager({
     scene,
-    walls: castle.walls
+    walls: castle.walls,
+    onPlayerHit: () => playerHealth.takeHit(player.isShieldActive())
 });
 
 const enemySpawns = [
@@ -79,6 +91,7 @@ const enemySpawns = [
     { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue, defeated: false },
 ];
 
+// Tecla K: dá (ou tira) todas as chaves de uma vez, para testes
 window.addEventListener('keydown', (event) => {
     if (event.code !== 'KeyK' || event.repeat) return;
 
@@ -112,8 +125,9 @@ function removeEnemies() {
     enemyProjectiles.clear();
 }
 
+// Tecla H: alterna entre dia e noite; à noite os inimigos aparecem, de dia eles somem
 window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyH' || event.repeat) return;
+    if (event.code !== 'KeyH' || event.repeat || gameOver) return;
 
     dia = !dia;
     dayLight.visible = dia;
@@ -127,27 +141,69 @@ if (!dia) {
     spawnEnemies();
 }
 
+// Liga as sombras em todos os objetos visíveis da cena (menos os presos à câmera, como o escudo)
 scene.traverse((obj) => {
-    if (obj.isMesh && !obj.userData.collisionOnly) {
+    if (obj.isMesh && !obj.userData.collisionOnly && !obj.userData.viewModel) {
         obj.castShadow = true;
         obj.receiveShadow = true;
     }
 });
 
+// portal que abre sobre o piso central quando ele termina de subir; entrar nele vence o jogo
+// (criado depois de ligar as sombras para o vórtice transparente não projetar sombra)
+const portal = createPortal({
+    scene,
+    platform: castle.centralPlatform,
+    isOpenable: castle.isCentralPlatformRaised,
+    onEnter: () => endGame('victory')
+});
+
+// Termina o jogo: congela o player e mostra a tela de morte ou de vitória com a opção de reiniciar
+function endGame(result) {
+    if (gameOver) return;
+    gameOver = true;
+    player.endGame();
+
+    const defeated = enemySpawns.filter(spawn => spawn.defeated).length;
+    const details = [
+        `Tempo de jogo: ${formatTime(playTime)}`,
+        `Inimigos derrotados: ${defeated} de ${enemySpawns.length}`
+    ];
+
+    if (result === 'death') {
+        showEndScreen({
+            variant: 'death',
+            title: 'Você morreu',
+            message: 'Os monstros do castelo foram mais fortes desta vez.',
+            details
+        });
+    } else {
+        showEndScreen({
+            variant: 'victory',
+            title: 'Vitória!',
+            message: 'Você atravessou o portal e escapou do castelo.',
+            details
+        });
+    }
+}
+
 const clock = new THREE.Timer();
 render();
 
-// Laço principal: atualiza player, inimigos, projéteis, chaves e pilares, e desenha a cena
+// Laço principal: atualiza player, inimigos, projéteis, chaves, pilares e portal, e desenha a cena
 function render() {
     clock.update();
     const delta = clock.getDelta();
     player.update(delta);
     if (player.isActive()) {
+        playTime += delta;
         for (const enemy of enemies) enemy.update(delta, camera.position);
         enemyProjectiles.update(delta, camera.position);
         keys.update(delta, camera.position);
         castle.updatePillars(camera.position, keys.consume, delta);
     }
+    // o portal continua girando atrás da tela de vitória
+    if (player.isActive() || gameOver) portal.update(delta, camera.position);
     requestAnimationFrame(render);
     renderer.render(scene, camera);
 }

@@ -601,7 +601,9 @@ export function createCastle(scene) {
     const circularFloorStartY = circularFloor.position.y;
     const circularFloorRiseHeight = 12;
     const circularFloorRiseSpeed = 4;
-    let circularFloorRising = false;
+    // distância vertical máxima entre o olho do player e o topo do piso para ele contar como "em cima"
+    // (folgada para que um pulo durante a subida não faça o piso descer)
+    const circularFloorStandHeight = 12;
     const orbMaterial = new THREE.MeshStandardMaterial({
         color: 0xfff2aa,
         emissive: 0xffa500,
@@ -661,13 +663,29 @@ export function createCastle(scene) {
             pillar.orb.visible = true;
         }
 
-        if (pillarStates.every(pillar => pillar.activated)) {
-            circularFloorRising = true;
-        }
+        // com os 4 pilares ativos, o piso sobe enquanto o player está em cima dele;
+        // se o player sair, o piso volta a descer, para que ele sempre consiga subir de novo
+        const allPillarsActivated = pillarStates.every(pillar => pillar.activated);
+        const targetY = allPillarsActivated && isPlayerOnCentralPlatform(playerPosition)
+            ? circularFloorStartY + circularFloorRiseHeight
+            : circularFloorStartY;
+        const step = circularFloorRiseSpeed * delta;
+        circularFloor.position.y += THREE.MathUtils.clamp(targetY - circularFloor.position.y, -step, step);
+    }
 
-        if (circularFloorRising) {
-            circularFloor.position.y = Math.min(circularFloor.position.y + circularFloorRiseSpeed * delta, circularFloorStartY + circularFloorRiseHeight);
-        }
+    // Diz se o player está de pé sobre o piso central (dentro do círculo e logo acima do topo dele)
+    function isPlayerOnCentralPlatform(playerPosition) {
+        const dx = playerPosition.x - circularFloor.position.x;
+        const dz = playerPosition.z - circularFloor.position.z;
+        const platformTop = castleRoot.position.y + circularFloor.position.y + circularFloorHeight / 2;
+        const heightAboveTop = playerPosition.y - platformTop;
+        return dx * dx + dz * dz < circularFloorRadius * circularFloorRadius &&
+            heightAboveTop > 0 && heightAboveTop < circularFloorStandHeight;
+    }
+
+    // Diz se o piso central já terminou de subir (é quando o portal pode abrir)
+    function isCentralPlatformRaised() {
+        return circularFloor.position.y >= circularFloorStartY + circularFloorRiseHeight;
     }
 
     var roomCeilingGeometry = new THREE.BoxGeometry(75, 10, 200);
@@ -755,6 +773,7 @@ export function createCastle(scene) {
         centralPlatform: circularFloor,
         pillarCollisionObjects,
         updateDoors,
-        updatePillars
+        updatePillars,
+        isCentralPlatformRaised
     };
 }

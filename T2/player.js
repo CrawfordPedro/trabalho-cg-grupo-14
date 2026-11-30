@@ -10,7 +10,16 @@ const sprintMultiplier = 1.75;
 const gravity = 32;
 const jumpVelocity = 18;
 const maxStepHeight = 2;
+const shieldWalkMultiplier = 0.6;
+const shieldBlendSpeed = 14;
 
+// poses do escudo em relação à câmera (o plano near da câmera é 2, então ele fica além disso)
+const shieldRestPosition = new THREE.Vector3(-1.9, -1.55, -3.2);
+const shieldRestRotation = new THREE.Euler(0.25, 0.55, 0.3);
+const shieldActivePosition = new THREE.Vector3(-0.95, -0.35, -3.2);
+const shieldActiveRotation = new THREE.Euler(0, 0.12, 0);
+
+// Cria o player: câmera em primeira pessoa/órbita, besta, dardos, escudo, movimento e controles
 export function createPlayer({
     scene,
     renderer,
@@ -43,6 +52,7 @@ export function createPlayer({
     const cameraDirection = new THREE.Vector3();
     const pontaDaArmaPosition = new THREE.Vector3();
 
+    // Cria a besta presa à câmera e carrega o modelo OBJ dela
     function createGun() {
 
         gun = new THREE.Group();
@@ -57,6 +67,7 @@ export function createPlayer({
         loader.load(
             './assets/models/crossbow/medieval_crossbow.obj',
 
+            // Ao terminar de carregar: aplica material, ajusta escala/posição e coloca o dardo no trilho
             function (object) {
 
                 const crossbowMaterial = new THREE.MeshStandardMaterial({
@@ -66,6 +77,7 @@ export function createPlayer({
                     side: THREE.DoubleSide
                 });
 
+                // Troca o material de cada parte do modelo pelo material de madeira da besta
                 object.traverse(function (child) {
 
                     if (child.isMesh) {
@@ -123,10 +135,12 @@ export function createPlayer({
 
             },
 
+            // Mostra no console o progresso do carregamento
             function (xhr) {
                 console.log('Carregamento:', (xhr.loaded / xhr.total * 100).toFixed(2) + '%');
             },
 
+            // Mostra no console se o carregamento falhar
             function (error) {
                 console.error('Erro ao carregar a besta OBJ:', error);
             }
@@ -144,6 +158,7 @@ export function createPlayer({
     const bulletRaycaster = new THREE.Raycaster();
     const bulletDirection = new THREE.Vector3();
 
+    // Cria um dardo disparado na posição indicada, apontado e voando na direção do tiro
     function createBullet(position, direction, origin) {
         const bullet = createBolt();
 
@@ -164,6 +179,7 @@ export function createPlayer({
     // por todos os dardos (o carregado na besta e os disparados)
     const boltParts = createBoltParts();
 
+    // Cria as geometrias e materiais do dardo: haste, anel, ponta, nock, penas e amarrações
     function createBoltParts() {
         const r = boltShaftRadius;
         const halfShaft = boltShaftLength / 2;
@@ -226,6 +242,7 @@ export function createPlayer({
         };
     }
 
+    // Monta um dardo (flecha) a partir das peças compartilhadas
     function createBolt() {
         const p = boltParts;
         const bolt = new THREE.Group();
@@ -256,14 +273,16 @@ export function createPlayer({
     }
 
     // as geometrias/materiais são compartilhados, então basta tirar o dardo da cena
+    // Remove um dardo da cena e da lista (geometrias e materiais são compartilhados, então não são descartados)
     function removeBullet(index) {
         scene.remove(bullets[index]);
         bullets.splice(index, 1);
     }
 
+    // Clique esquerdo: captura o mouse se ainda não estiver capturado; senão, atira
     renderer.domElement.addEventListener('click', function () {
 
-        if (gamePaused) return;
+        if (gamePaused || gameOver) return;
         if (cameraMode === "firstPerson" && !controls.isLocked) {
             controls.lock();
             return;
@@ -273,9 +292,12 @@ export function createPlayer({
         }
     });
 
+    // Dispara um dardo a partir da besta na direção da mira (não atira com o escudo levantado)
     function shoot() {
 
         if (cameraMode !== 'firstPerson' || shotCooldownRemaining > 0) return;
+
+        if (shieldHeld) return;
 
         if (!pontaDaArma) return;
 
@@ -290,6 +312,7 @@ export function createPlayer({
         if (loadedBolt) loadedBolt.visible = false;
     }
 
+    // Move os dardos disparados, testa colisões com paredes e inimigos e recarrega a besta
     function updateBullets(delta) {
         shotCooldownRemaining = Math.max(0, shotCooldownRemaining - delta);
         if (loadedBolt && shotCooldownRemaining === 0) loadedBolt.visible = true;
@@ -345,12 +368,125 @@ export function createPlayer({
 
     //end guns #peaceOnEarth
 
+    let shield;
+    let shieldHeld = false;
+    let shieldBlend = 0;
+    const shieldRestQuaternion = new THREE.Quaternion().setFromEuler(shieldRestRotation);
+    const shieldActiveQuaternion = new THREE.Quaternion().setFromEuler(shieldActiveRotation);
+
+    // Desenha num canvas a textura de tábuas de madeira da parte de trás do escudo
+    function createShieldTexture() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+
+        const plankCount = 6;
+        const plankWidth = size / plankCount;
+        for (let i = 0; i < plankCount; i++) {
+            const shade = 95 + (i % 2) * 14 + Math.floor(Math.random() * 10);
+            context.fillStyle = `rgb(${shade + 25}, ${shade - 15}, ${shade - 55})`;
+            context.fillRect(i * plankWidth, 0, plankWidth, size);
+
+            // veios da madeira
+            context.strokeStyle = 'rgba(40, 20, 5, 0.25)';
+            context.lineWidth = 1;
+            for (let k = 0; k < 5; k++) {
+                const x = i * plankWidth + 4 + Math.random() * (plankWidth - 8);
+                context.beginPath();
+                context.moveTo(x, 0);
+                context.bezierCurveTo(x + 4, size * 0.3, x - 4, size * 0.7, x + 2, size);
+                context.stroke();
+            }
+
+            // fresta escura entre as tábuas
+            context.fillStyle = 'rgba(30, 15, 5, 0.8)';
+            context.fillRect(i * plankWidth, 0, 2, size);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        return texture;
+    }
+
+    // Cria o escudo redondo preso à câmera: tábuas de madeira, aro de metal, faixas de ferro e alça de couro
+    function createShield() {
+        shield = new THREE.Group();
+        shield.position.copy(shieldRestPosition);
+        shield.quaternion.copy(shieldRestQuaternion);
+        camera.add(shield);
+
+        const radius = 0.95;
+        const wood = new THREE.MeshStandardMaterial({ map: createShieldTexture(), roughness: 0.85 });
+        const iron = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.85, roughness: 0.35 });
+        const leather = new THREE.MeshStandardMaterial({ color: 0x3d2414, roughness: 0.9 });
+
+        // disco de madeira virado para a câmera (+z)
+        const board = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.08, 40), wood);
+        board.rotation.x = Math.PI / 2;
+        shield.add(board);
+
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.06, 10, 48), iron);
+        shield.add(rim);
+
+        // duas faixas horizontais de ferro
+        for (const y of [-0.45, 0.45]) {
+            const halfWidth = Math.sqrt(radius * radius - y * y);
+            const band = new THREE.Mesh(new THREE.BoxGeometry(halfWidth * 2, 0.08, 0.03), iron);
+            band.position.set(0, y, 0.05);
+            shield.add(band);
+        }
+
+        // alça de couro no centro, por onde a mão segura
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.1), leather);
+        grip.position.z = 0.1;
+        shield.add(grip);
+
+        // marca as peças como "presas à câmera" para não projetarem sombra no chão
+        shield.traverse((child) => {
+            if (child.isMesh) child.userData.viewModel = true;
+        });
+    }
+
+    createShield();
+
+    // Anima o escudo entre a pose de descanso (canto da tela) e a pose de defesa (na frente do player)
+    function updateShield(delta) {
+        const target = shieldHeld ? 1 : 0;
+        shieldBlend += (target - shieldBlend) * Math.min(1, shieldBlendSpeed * delta);
+
+        shield.position.lerpVectors(shieldRestPosition, shieldActivePosition, shieldBlend);
+        shield.quaternion.slerpQuaternions(shieldRestQuaternion, shieldActiveQuaternion, shieldBlend);
+    }
+
+    // Botão direito pressionado: levanta o escudo (só em primeira pessoa, com o jogo rodando)
+    document.addEventListener('mousedown', (event) => {
+        if (event.button !== 2) return;
+        if (gamePaused || gameOver || cameraMode !== 'firstPerson') return;
+        shieldHeld = true;
+    });
+
+    // Botão direito solto: abaixa o escudo
+    document.addEventListener('mouseup', (event) => {
+        if (event.button === 2) shieldHeld = false;
+    });
+
+    // Impede o menu de contexto do navegador de abrir ao usar o botão direito
+    document.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    // Diz se o escudo está levantado (o dano dos projéteis cai para 1%)
+    function isShieldActive() {
+        return shieldHeld && cameraMode === 'firstPerson';
+    }
+
     const controls = new PointerLockControls(camera, renderer.domElement);
     controls.pointerSpeed = 1.5;
 
     const firstPersonPosition = new THREE.Vector3();
     const firstPersonQuaternion = new THREE.Quaternion();
 
+    // Alterna entre a câmera em primeira pessoa e a câmera orbital
     function toggleCamera() {
         if (cameraMode === "firstPerson") {
             switchToOrbit();
@@ -359,6 +495,7 @@ export function createPlayer({
         }
     }
 
+    // Passa para a câmera orbital, guardando a posição do player para voltar depois
     function switchToOrbit() {
 
         firstPersonPosition.copy(camera.position);
@@ -367,6 +504,8 @@ export function createPlayer({
         cameraMode = "orbit";
 
         gun.visible = false;
+        shield.visible = false;
+        shieldHeld = false;
         crosshair.style.display = 'none';
 
         controls.enabled = false;
@@ -388,6 +527,7 @@ export function createPlayer({
         document.body.style.cursor = "default";
     }
 
+    // Volta para a primeira pessoa na posição em que o player estava
     function switchToFirstPerson() {
 
         cameraMode = "firstPerson";
@@ -397,6 +537,7 @@ export function createPlayer({
         controls.enabled = true;
 
         gun.visible = true;
+        shield.visible = true;
         crosshair.style.display = 'block';
 
         camera.position.copy(firstPersonPosition);
@@ -436,8 +577,11 @@ export function createPlayer({
     const crosshair = document.getElementById('crosshair');
 
     let gamePaused = false;
+    let gameOver = false;
 
+    // Clique na tela de instruções: despausa o jogo e captura o mouse
     instructions.addEventListener('click', function () {
+        if (gameOver) return;
         gamePaused = false;
         blocker.style.display = 'none';
         renderer.domElement.style.cursor = cameraMode === 'orbit' ? 'none' : 'auto';
@@ -445,10 +589,12 @@ export function createPlayer({
         controls.lock();
     }, false);
 
+    // Esc: pausa o jogo, para o movimento e mostra a tela de instruções
     window.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || gameOver) return;
 
         gamePaused = true;
+        shieldHeld = false;
         moveForward = false;
         moveBackward = false;
         moveLeft = false;
@@ -464,6 +610,7 @@ export function createPlayer({
         }
     });
 
+    // Quando o mouse é capturado, esconde a tela de instruções
     controls.addEventListener('lock', function () {
         blocker.style.display = 'none';
     });
@@ -490,6 +637,7 @@ export function createPlayer({
     let moveLeft = false;
     let moveRight = false;
 
+    // Tecla pressionada: liga o movimento correspondente, a corrida e o pulo
     window.addEventListener('keydown', (event) => {
         movementControls(event.keyCode, true);
         isSprinting = event.shiftKey;
@@ -505,11 +653,13 @@ export function createPlayer({
             event.preventDefault();
         }
     });
+    // Tecla solta: desliga o movimento correspondente e a corrida
     window.addEventListener('keyup', (event) => {
         movementControls(event.keyCode, false);
         isSprinting = event.shiftKey;
     });
 
+    // Liga ou desliga a direção de movimento ligada à tecla (WASD ou setas)
     function movementControls(key, value) {
         switch (key) {
             case 87: // W
@@ -531,12 +681,15 @@ export function createPlayer({
         }
     }
 
+    // Tecla C: alterna a câmera (desativada depois que o jogo termina)
     window.addEventListener("keydown", (event) => {
+        if (gameOver) return;
         if (event.key.toLowerCase() === "c") {
             toggleCamera();
         }
     });
 
+    // Move o player em primeira pessoa: andar/correr com colisão nas paredes, pulo e gravidade
     function moveAnimate(delta) {
 
         if (gamePaused) return;
@@ -551,7 +704,7 @@ export function createPlayer({
 
             right.crossVectors(new THREE.Vector3(0, 1, 0), forward).normalize();
 
-            const movementSpeed = walkSpeed * (isSprinting ? sprintMultiplier : 1);
+            const movementSpeed = walkSpeed * (isSprinting ? sprintMultiplier : 1) * (shieldHeld ? shieldWalkMultiplier : 1);
             const desiredMove = new THREE.Vector3();
             if ((moveForward && moveRight) || (moveForward && moveLeft)) desiredMove.addScaledVector(forward, movementSpeed / 2 * delta);
             else if (moveForward) desiredMove.addScaledVector(forward, movementSpeed * delta);
@@ -620,17 +773,44 @@ export function createPlayer({
     }
 
 
+    // Atualiza o player a cada quadro: portas, movimento, dardos e escudo
     function update(delta) {
         updateDoors(camera, cameraMode);
         if (!gamePaused) {
             moveAnimate(delta);
             updateBullets(delta);
+            updateShield(delta);
         }
     }
 
+    // Diz se o jogo está rodando em primeira pessoa (sem pausa e sem ter terminado)
     function isActive() {
-        return !gamePaused && cameraMode === 'firstPerson';
+        return !gamePaused && !gameOver && cameraMode === 'firstPerson';
     }
 
-    return { update, isActive };
+    // Encerra o jogo (morte ou vitória): para o player, solta o mouse e esconde mira, besta e escudo
+    function endGame() {
+        if (gameOver) return;
+
+        gameOver = true;
+        gamePaused = true;
+        shieldHeld = false;
+        moveForward = false;
+        moveBackward = false;
+        moveLeft = false;
+        moveRight = false;
+        isSprinting = false;
+        jumpRequested = false;
+
+        crosshair.style.display = 'none';
+        blocker.style.display = 'none';
+        gun.visible = false;
+        shield.visible = false;
+        renderer.domElement.style.cursor = 'auto';
+        document.body.style.cursor = 'auto';
+
+        if (controls.isLocked) controls.unlock();
+    }
+
+    return { update, isActive, isShieldActive, endGame };
 }
