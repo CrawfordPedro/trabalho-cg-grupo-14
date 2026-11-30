@@ -125,6 +125,13 @@ function removeEnemies() {
     enemyProjectiles.clear();
 }
 
+// Tecla G (debug): liga/desliga o modo invencível; ao desligar, a barra de HP volta ao que era antes
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyG' || event.repeat || gameOver) return;
+
+    playerHealth.toggleInvincibility();
+});
+
 // Tecla H: alterna entre dia e noite; à noite os inimigos aparecem, de dia eles somem
 window.addEventListener('keydown', (event) => {
     if (event.code !== 'KeyH' || event.repeat || gameOver) return;

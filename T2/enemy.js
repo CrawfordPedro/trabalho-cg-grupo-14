@@ -179,8 +179,19 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     }
 
     // Move o inimigo separando os eixos x e z, para ele deslizar ao longo das paredes
+    // (move é o deslocamento deste quadro, já apontado para o player e com o tamanho do passo)
     function moveWithCollision(move) {
+        // Cada eixo é testado e aplicado separadamente. Se o caminho na diagonal estiver bloqueado
+        // por uma parede em um dos eixos, o inimigo ainda anda no outro e "escorrega" rente à parede,
+        // em vez de travar parado.
+
+        // Eixo x: monta a direção pura em x (+1 ou -1, pelo sinal de move.x) e pergunta a canMove se
+        // dá para andar |move.x| nessa direção sem bater numa parede nem cair de um degrau alto.
+        // Só então soma o deslocamento à posição.
         if (move.x !== 0 && canMove(new THREE.Vector3(Math.sign(move.x), 0, 0), Math.abs(move.x))) enemy.position.x += move.x;
+
+        // Eixo z: mesma ideia, testando a direção pura em z. Como o x já foi aplicado, o teste do z
+        // é feito a partir da posição nova.
         if (move.z !== 0 && canMove(new THREE.Vector3(0, 0, Math.sign(move.z)), Math.abs(move.z))) enemy.position.z += move.z;
     }
 
@@ -201,11 +212,27 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
     }
 
     // Gira o inimigo aos poucos (animação suave) até ficar de frente para targetYaw; devolve o erro de ângulo restante
+    // (targetYaw é o ângulo, em torno do eixo y, que deixaria o inimigo olhando direto para o player)
     function turnTowards(targetYaw, delta) {
+        // Quanto falta girar. Subtrair os ângulos direto pode dar valores como 350°, quando o certo
+        // seria girar -10°. Passar a diferença por sin/cos e voltar com atan2 normaliza o resultado
+        // para o intervalo [-π, π], então o inimigo sempre gira pelo lado mais curto.
         const difference = Math.atan2(Math.sin(targetYaw - enemy.rotation.y), Math.cos(targetYaw - enemy.rotation.y));
+
+        // Limite de giro neste quadro: velocidade máxima (rad/s) vezes o tempo do quadro.
+        // Assim a rotação tem a mesma velocidade em qualquer taxa de quadros.
         const maxTurn = turnSpeed * delta;
+
+        // Giro deste quadro: uma fração da diferença que falta (turnSmoothing * delta). Isso dá uma
+        // animação que começa rápida e desacelera ao se alinhar (ease-out). O clamp impede que o giro
+        // passe do limite de velocidade quando a diferença é grande (por exemplo, o player nas costas).
         const turn = THREE.MathUtils.clamp(difference * Math.min(1, turnSmoothing * delta), -maxTurn, maxTurn);
+
+        // Aplica o giro em torno do eixo vertical (y)
         enemy.rotation.y += turn;
+
+        // Devolve quanto ainda falta para ficar de frente. tryShoot usa esse valor para só atirar
+        // quando o inimigo estiver virado para o player (erro menor que aimTolerance).
         return Math.abs(difference - turn);
     }
 
@@ -318,14 +345,20 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
             return;
         }
 
+        // Vetor do inimigo até o player, só no plano horizontal (y zerado): o inimigo gira e anda no
+        // chão, então a diferença de altura não deve influenciar a direção nem a distância
         toPlayer.subVectors(playerPosition, enemy.position).setY(0);
         const distance = toPlayer.length();
 
+        // O inimigo só reage quando o player está dentro do raio de detecção
         if (distance < detectionRadius) {
-            // com o modelo virado para +z, o ângulo para olhar para (x, z) é atan2(x, z)
+            // Com o modelo virado para +z, o ângulo para olhar para (x, z) é atan2(x, z)
             const facingError = turnTowards(Math.atan2(toPlayer.x, toPlayer.z), delta);
 
+            // Persegue o player até chegar a stopDistance, para não ficar "dentro" dele
             if (distance > stopDistance) {
+                // Normaliza o vetor (só a direção) e multiplica pelo passo deste quadro
+                // (velocidade * tempo); o resultado é o deslocamento passado para moveWithCollision
                 toPlayer.normalize().multiplyScalar(enemySpeed * delta);
                 moveWithCollision(toPlayer);
             }
