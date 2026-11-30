@@ -6,6 +6,7 @@ import {
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
 import { createEnemy, ENEMY_TYPES } from './enemy.js';
+import { createProjectileManager } from './enemyProjectiles.js';
 import { createKeys } from './key.js';
 
 const scene = new THREE.Scene();
@@ -17,6 +18,7 @@ ambientLight.castShadow = false;
 scene.add(ambientLight);
 //é dia?
 let dia = true;
+// Cria uma luz direcional que projeta sombras sobre todo o cenário (usada para o dia e para a noite)
 function createDirectionalLight(color, intensity, shadowIntensity) {
     const light = new THREE.DirectionalLight(color, intensity);
     light.position.set(150, 500, 200);
@@ -64,6 +66,12 @@ const player = createPlayer({
     enemies
 });
 
+// projéteis disparados pelos inimigos
+const enemyProjectiles = createProjectileManager({
+    scene,
+    walls: castle.walls
+});
+
 const enemySpawns = [
     { x: -70, y: 60, z: 96, type: ENEMY_TYPES.red, defeated: false },
     { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue, defeated: false },
@@ -77,6 +85,7 @@ window.addEventListener('keydown', (event) => {
     keys.toggleAll(enemySpawns.length);
 });
 
+// Cria os inimigos que ainda não foram derrotados, nas posições de enemySpawns
 function spawnEnemies() {
     for (const spawn of enemySpawns) {
         if (spawn.defeated) continue;
@@ -87,6 +96,7 @@ function spawnEnemies() {
             grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
             position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
             type: spawn.type,
+            projectiles: enemyProjectiles,
             onDeath: (position) => {
                 spawn.defeated = true;
                 keys.spawn(position);
@@ -95,9 +105,11 @@ function spawnEnemies() {
     }
 }
 
+// Remove todos os inimigos e os projéteis que eles deixaram no ar
 function removeEnemies() {
     for (const enemy of enemies) enemy.remove();
     enemies.length = 0;
+    enemyProjectiles.clear();
 }
 
 window.addEventListener('keydown', (event) => {
@@ -125,12 +137,14 @@ scene.traverse((obj) => {
 const clock = new THREE.Timer();
 render();
 
+// Laço principal: atualiza player, inimigos, projéteis, chaves e pilares, e desenha a cena
 function render() {
     clock.update();
     const delta = clock.getDelta();
     player.update(delta);
     if (player.isActive()) {
         for (const enemy of enemies) enemy.update(delta, camera.position);
+        enemyProjectiles.update(delta, camera.position);
         keys.update(delta, camera.position);
         castle.updatePillars(camera.position, keys.consume, delta);
     }
