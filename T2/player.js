@@ -25,10 +25,10 @@ const gunLoweredPosition = new THREE.Vector3(0.3, -2.4, -2);
 const gunLoweredRotation = new THREE.Euler(-0.7, 0, -0.25);
 // escudo: guardado (abaixo da tela, inclinado) e levantado (saindo da base da tela, com o topo
 // logo abaixo da mira, para cobrir a parte de baixo da tela sem esconder os inimigos à frente)
-const shieldLoweredPosition = new THREE.Vector3(-0.6, -2.9, -2.8);
-const shieldLoweredRotation = new THREE.Euler(0.6, 0.2, 0.15);
-const shieldRaisedPosition = new THREE.Vector3(-0.95, -1.05, -2.8);
-const shieldRaisedRotation = new THREE.Euler(0, 0.12, 0);
+const shieldLoweredPosition = new THREE.Vector3(0, -2.9, -2.8);
+const shieldLoweredRotation = new THREE.Euler(0.6, 0, 0);
+const shieldRaisedPosition = new THREE.Vector3(0, -1.05, -2.8);
+const shieldRaisedRotation = new THREE.Euler(0, 0, 0);
 
 // Cria o player: câmera em primeira pessoa/órbita, besta, dardos, escudo, movimento e controles
 export function createPlayer({
