@@ -102,7 +102,7 @@ function createAnimatedSky() {
 const sky = createAnimatedSky();
 
 function createMoatWater() {
-    const geometry = new THREE.RingGeometry(128, 310, 32);
+    const geometry = new THREE.CircleGeometry(310, 48);
     const water = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
         transparent: true,
@@ -134,7 +134,7 @@ function createMoatWater() {
         `,
     }));
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 9.4;
+    water.position.y = 0.9;
     water.name = 'AnimatedMoatWater';
     scene.add(water);
     return water;
