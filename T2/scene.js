@@ -219,8 +219,6 @@ function render() {
         keys.update(delta, camera.position);
         castle.updatePillars(camera.position, keys.consume, delta);
     }
-    // vento nas folhas das árvores
-    environment.update(delta);
     // o portal continua girando atrás da tela de vitória
     if (player.isActive() || gameOver) portal.update(delta, camera.position);
     requestAnimationFrame(render);

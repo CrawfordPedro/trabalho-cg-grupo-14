@@ -194,14 +194,9 @@ export function createEnvironment(scene, groundHeight) {
         root.add(trunk);
         collisionObjects.push(trunk);
     }
-    const trees = loadTrees(root, treePlacements, topY);
+    loadTrees(root, treePlacements, topY);
 
-    // anima o vento nas folhas (chamar a cada quadro)
-    function update(delta) {
-        trees.update(delta);
-    }
-
-    return { root, grounds, collisionObjects, update };
+    return { root, grounds, collisionObjects };
 }
 
 // ---------- posicionamento das árvores ----------
@@ -386,15 +381,13 @@ function buildMeshVariants(gltf) {
         variants.push(normalizeParts([{
             geometry: object.geometry,
             material: toLambert(object.material),
-            matrix: object.matrixWorld.clone(),
-            meshIndex: -1 // sem animação
+            matrix: object.matrixWorld.clone()
         }]));
     });
     return variants;
 }
 
-// Copia só os triângulos `triangleIndices` da geometria, mantendo os morph targets
-// (posição e normal) que fazem a animação de vento.
+// Copia só os triângulos `triangleIndices` da geometria.
 function extractTriangles(geometry, triangleIndices) {
     const index = geometry.index;
     const remap = new Map();
@@ -417,11 +410,6 @@ function extractTriangles(geometry, triangleIndices) {
         if (attribute) piece.setAttribute(name, toFloatAttribute(attribute, vertices));
     }
     piece.setIndex(newIndex);
-    for (const name of ['position', 'normal']) {
-        const targets = geometry.morphAttributes[name];
-        if (targets) piece.morphAttributes[name] = targets.map(target => toFloatAttribute(target, vertices));
-    }
-    piece.morphTargetsRelative = geometry.morphTargetsRelative;
     return piece;
 }
 
@@ -432,7 +420,6 @@ function buildSplitVariants(gltf, xThresholds) {
     gltf.scene.updateMatrixWorld(true);
     const variants = Array.from({ length: xThresholds.length + 1 }, () => []);
     const vertex = new THREE.Vector3();
-    let meshIndex = 0;
 
     gltf.scene.traverse((object) => {
         if (!object.isMesh) return;
@@ -456,35 +443,17 @@ function buildSplitVariants(gltf, xThresholds) {
             variants[variant].push({
                 geometry: extractTriangles(geometry, triangles),
                 material: toLambert(object.material),
-                matrix: object.matrixWorld.clone(),
-                meshIndex // para achar a malha original que recebe a animação
+                matrix: object.matrixWorld.clone()
             });
         });
-        meshIndex++;
     });
 
     return variants.filter(parts => parts.length > 0).map(normalizeParts);
 }
 
-// lista as malhas de uma cena na ordem do traverse (igual no original e nos clones)
-function listMeshes(root) {
-    const meshes = [];
-    root.traverse((object) => { if (object.isMesh) meshes.push(object); });
-    return meshes;
-}
-
 // Carrega os dois modelos e desenha todas as árvores com InstancedMesh (uma malha instanciada
 // por variante, material e grupo perto/longe, em vez de uma malha por árvore).
-// Retorna { update(delta) }, que avança a animação de vento das árvores animadas.
 function loadTrees(root, placements, groundY) {
-    // a animação do GLTF roda em alguns clones invisíveis do modelo, cada um com um atraso
-    // diferente; cada árvore copia as influências dos morph targets de um desses clones,
-    // então as árvores não balançam todas em sincronia
-    const WIND_PHASES = 4;
-    const mixers = [];
-    const phaseMeshes = [];  // phaseMeshes[fase][meshIndex] -> malha do clone com as influências
-    const animatedMeshes = []; // { mesh, meshIndex, phases }
-
     const loader = new GLTFLoader();
     loader.register(parser => new SpecularGlossinessPlugin(parser));
 
@@ -496,18 +465,6 @@ function loadTrees(root, placements, groundY) {
             lowPoly: buildMeshVariants(lowPoly),
             animated: buildSplitVariants(animated, [-105, -35])
         };
-
-        const clip = animated.animations[0];
-        if (clip) {
-            for (let phase = 0; phase < WIND_PHASES; phase++) {
-                const clone = animated.scene.clone();
-                const mixer = new THREE.AnimationMixer(clone);
-                mixer.clipAction(clip).play();
-                mixer.setTime(clip.duration * phase / WIND_PHASES);
-                mixers.push(mixer);
-                phaseMeshes.push(listMeshes(clone));
-            }
-        }
 
         const matrix = new THREE.Matrix4();
         const position = new THREE.Vector3();
@@ -537,12 +494,6 @@ function loadTrees(root, placements, groundY) {
                         mesh.receiveShadow = !/leaf|branch/i.test(part.material.name);
                         mesh.name = `${type}-${variantIndex}-${far ? 'far' : 'near'}-${part.material.name}`;
 
-                        const animatable = part.meshIndex >= 0 && part.geometry.morphAttributes.position && phaseMeshes.length > 0;
-                        if (animatable) {
-                            const phases = instances.map((_, i) => i % WIND_PHASES);
-                            instances.forEach((_, i) => mesh.setMorphAt(i, phaseMeshes[phases[i]][part.meshIndex]));
-                            animatedMeshes.push({ mesh, meshIndex: part.meshIndex, phases });
-                        }
                         root.add(mesh);
                     }
                 }
@@ -550,16 +501,4 @@ function loadTrees(root, placements, groundY) {
         }
     }).catch((error) => console.error('Erro ao carregar as árvores:', error));
 
-    function update(delta) {
-        if (animatedMeshes.length === 0) return;
-        for (const mixer of mixers) mixer.update(delta);
-        for (const { mesh, meshIndex, phases } of animatedMeshes) {
-            for (let i = 0; i < phases.length; i++) {
-                mesh.setMorphAt(i, phaseMeshes[phases[i]][meshIndex]);
-            }
-            mesh.morphTexture.needsUpdate = true;
-        }
-    }
-
-    return { update };
 }
