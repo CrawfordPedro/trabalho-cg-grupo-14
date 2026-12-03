@@ -7,6 +7,7 @@ import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
 import { createEnemy, ENEMY_TYPES } from './enemy.js';
 import { createKeys } from './key.js';
+import { createSceneShaders } from './shaders.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -40,6 +41,8 @@ const nightLight = createDirectionalLight("rgb(61, 75, 79)", 5.0, 1);
 dayLight.visible = dia;
 nightLight.visible = !dia;
 scene.add(dayLight, nightLight, oppositeLight);
+
+const shaders = createSceneShaders(scene);
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 2.0, 1200);
 camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
@@ -106,6 +109,7 @@ window.addEventListener('keydown', (event) => {
     dia = !dia;
     dayLight.visible = dia;
     nightLight.visible = !dia;
+    shaders.setDay(dia);
 
     if (dia) removeEnemies();
     else spawnEnemies();
@@ -117,8 +121,8 @@ if (!dia) {
 
 scene.traverse((obj) => {
     if (obj.isMesh && !obj.userData.collisionOnly) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        obj.castShadow = !obj.userData.noShadows;
+        obj.receiveShadow = !obj.userData.noShadows;
     }
 });
 
@@ -128,6 +132,7 @@ render();
 function render() {
     clock.update();
     const delta = clock.getDelta();
+    shaders.update(camera, delta, clock.getElapsed());
     player.update(delta);
     if (player.isActive()) {
         for (const enemy of enemies) enemy.update(delta, camera.position);
