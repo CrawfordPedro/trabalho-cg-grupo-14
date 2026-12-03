@@ -10,6 +10,7 @@ import { createProjectileManager } from './enemyProjectiles.js';
 import { createKeys } from './key.js';
 import { createPlayerHealth, showEndScreen, formatTime } from './hud.js';
 import { createPortal } from './portal.js';
+import { createEnvironment } from './environment.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -51,6 +52,8 @@ camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
 
 const castle = createCastle(scene);
+// ambiente externo: caminho em volta da água, alameda de árvores e plano base (matriz 3x3)
+const environment = createEnvironment(scene, CASTLE_GROUND_HEIGHT);
 const enemies = [];
 const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
 const player = createPlayer({
@@ -64,6 +67,8 @@ const player = createPlayer({
     bridge: castle.bridge,
     centralPlatform: castle.centralPlatform,
     pillarCollisionObjects: castle.pillarCollisionObjects,
+    extraGrounds: environment.grounds,
+    extraCollisionObjects: environment.collisionObjects,
     updateDoors: castle.updateDoors,
     enemies
 });
@@ -106,7 +111,7 @@ function spawnEnemies() {
         enemies.push(createEnemy({
             scene,
             walls: castle.walls,
-            grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
+            grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls, ...environment.grounds],
             position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
             type: spawn.type,
             projectiles: enemyProjectiles,
@@ -209,6 +214,8 @@ function render() {
         keys.update(delta, camera.position);
         castle.updatePillars(camera.position, keys.consume, delta);
     }
+    // vento nas folhas das árvores
+    environment.update(delta);
     // o portal continua girando atrás da tela de vitória
     if (player.isActive() || gameOver) portal.update(delta, camera.position);
     requestAnimationFrame(render);

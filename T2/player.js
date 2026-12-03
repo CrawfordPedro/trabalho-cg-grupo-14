@@ -42,11 +42,13 @@ export function createPlayer({
     bridge,
     centralPlatform,
     pillarCollisionObjects = [],
+    extraGrounds = [],
+    extraCollisionObjects = [],
     updateDoors,
     enemies = []
 }) {
-    const movementCollisionObjects = walls.concat(pillarCollisionObjects);
-    const groundSurfaces = [plane, castleGround, bridge, centralPlatform].filter(Boolean);
+    const movementCollisionObjects = walls.concat(pillarCollisionObjects, extraCollisionObjects);
+    const groundSurfaces = [plane, castleGround, bridge, centralPlatform, ...extraGrounds].filter(Boolean);
     const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, playerHeight + maxStepHeight + 0.1);
     let cameraMode = 'firstPerson';
     let orbit;
