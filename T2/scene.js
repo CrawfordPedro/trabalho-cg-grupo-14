@@ -6,8 +6,12 @@ import {
 import { CASTLE_GROUND_HEIGHT, createCastle } from './castle.js';
 import { createPlayer } from './player.js';
 import { createEnemy, ENEMY_TYPES } from './enemy.js';
+import { createProjectileManager } from './enemyProjectiles.js';
 import { createKeys } from './key.js';
 import { createSceneShaders } from './shaders.js';
+import { createPlayerHealth, showEndScreen, formatTime } from './hud.js';
+import { createPortal } from './portal.js';
+import { createEnvironment } from './environment.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -18,6 +22,7 @@ ambientLight.castShadow = false;
 scene.add(ambientLight);
 //é dia?
 let dia = true;
+// Cria uma luz direcional que projeta sombras sobre todo o cenário (usada para o dia e para a noite)
 function createDirectionalLight(color, intensity, shadowIntensity) {
     const light = new THREE.DirectionalLight(color, intensity);
     light.position.set(150, 500, 200);
@@ -50,6 +55,8 @@ camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
 
 const castle = createCastle(scene);
+// ambiente externo: caminho em volta da água, alameda de árvores e plano base (matriz 3x3)
+const environment = createEnvironment(scene, CASTLE_GROUND_HEIGHT);
 const enemies = [];
 const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
 const player = createPlayer({
@@ -63,8 +70,26 @@ const player = createPlayer({
     bridge: castle.bridge,
     centralPlatform: castle.centralPlatform,
     pillarCollisionObjects: castle.pillarCollisionObjects,
+    extraGrounds: environment.grounds,
+    extraCollisionObjects: environment.collisionObjects,
     updateDoors: castle.updateDoors,
     enemies
+});
+
+let gameOver = false;
+let playTime = 0;
+
+// vida do player e barra de HP; quando zera, o jogo termina com a tela de morte
+const playerHealth = createPlayerHealth({
+    maxHealth: 100,
+    onDeath: () => endGame('death')
+});
+
+// projéteis disparados pelos inimigos; cada acerto tira 10% da vida (1% com o escudo levantado)
+const enemyProjectiles = createProjectileManager({
+    scene,
+    walls: castle.walls,
+    onPlayerHit: () => playerHealth.takeHit(player.isShieldActive())
 });
 
 const enemySpawns = [
@@ -74,12 +99,14 @@ const enemySpawns = [
     { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue, defeated: false },
 ];
 
+// Tecla K: dá (ou tira) todas as chaves de uma vez, para testes
 window.addEventListener('keydown', (event) => {
     if (event.code !== 'KeyK' || event.repeat) return;
 
     keys.toggleAll(enemySpawns.length);
 });
 
+// Cria os inimigos que ainda não foram derrotados, nas posições de enemySpawns
 function spawnEnemies() {
     for (const spawn of enemySpawns) {
         if (spawn.defeated) continue;
@@ -87,9 +114,10 @@ function spawnEnemies() {
         enemies.push(createEnemy({
             scene,
             walls: castle.walls,
-            grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls],
+            grounds: [castle.plane, castle.castleGround, castle.bridge, castle.centralPlatform, ...castle.ramps, ...castle.walls, ...environment.grounds],
             position: new THREE.Vector3(spawn.x, spawn.y + 0.2 + CASTLE_GROUND_HEIGHT, spawn.z),
             type: spawn.type,
+            projectiles: enemyProjectiles,
             onDeath: (position) => {
                 spawn.defeated = true;
                 keys.spawn(position);
@@ -98,13 +126,23 @@ function spawnEnemies() {
     }
 }
 
+// Remove todos os inimigos e os projéteis que eles deixaram no ar
 function removeEnemies() {
     for (const enemy of enemies) enemy.remove();
     enemies.length = 0;
+    enemyProjectiles.clear();
 }
 
+// Tecla G (debug): liga/desliga o modo invencível; ao desligar, a barra de HP volta ao que era antes
 window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyH' || event.repeat) return;
+    if (event.code !== 'KeyG' || event.repeat || gameOver) return;
+
+    playerHealth.toggleInvincibility();
+});
+
+// Tecla H: alterna entre dia e noite; à noite os inimigos aparecem, de dia eles somem
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyH' || event.repeat || gameOver) return;
 
     dia = !dia;
     dayLight.visible = dia;
@@ -119,26 +157,72 @@ if (!dia) {
     spawnEnemies();
 }
 
+// Liga as sombras em todos os objetos visíveis da cena (menos os presos à câmera, como o escudo)
 scene.traverse((obj) => {
-    if (obj.isMesh && !obj.userData.collisionOnly) {
+    if (obj.isMesh && !obj.userData.collisionOnly && !obj.userData.viewModel) {
         obj.castShadow = !obj.userData.noShadows;
         obj.receiveShadow = !obj.userData.noShadows;
     }
 });
 
+// portal que abre sobre o piso central quando ele termina de subir; entrar nele vence o jogo
+// (criado depois de ligar as sombras para o vórtice transparente não projetar sombra)
+const portal = createPortal({
+    scene,
+    platform: castle.centralPlatform,
+    isOpenable: castle.isCentralPlatformRaised,
+    onEnter: () => endGame('victory')
+});
+
+// Termina o jogo: congela o player e mostra a tela de morte ou de vitória com a opção de reiniciar
+function endGame(result) {
+    if (gameOver) return;
+    gameOver = true;
+    player.endGame();
+
+    const defeated = enemySpawns.filter(spawn => spawn.defeated).length;
+    const details = [
+        `Tempo de jogo: ${formatTime(playTime)}`,
+        `Inimigos derrotados: ${defeated} de ${enemySpawns.length}`
+    ];
+
+    if (result === 'death') {
+        showEndScreen({
+            variant: 'death',
+            title: 'GAME OVER',
+            message: 'Os monstros do castelo foram mais fortes desta vez.',
+            details
+        });
+    } else {
+        showEndScreen({
+            variant: 'victory',
+            title: 'Vitória!',
+            message: 'Você atravessou o portal e escapou do castelo.',
+            details
+        });
+    }
+}
+
 const clock = new THREE.Timer();
 render();
 
+// Laço principal: atualiza player, inimigos, projéteis, chaves, pilares e portal, e desenha a cena
 function render() {
     clock.update();
     const delta = clock.getDelta();
     shaders.update(camera, delta, clock.getElapsed());
     player.update(delta);
     if (player.isActive()) {
+        playTime += delta;
         for (const enemy of enemies) enemy.update(delta, camera.position);
+        enemyProjectiles.update(delta, camera.position);
         keys.update(delta, camera.position);
         castle.updatePillars(camera.position, keys.consume, delta);
     }
+    // vento nas folhas das árvores
+    environment.update(delta);
+    // o portal continua girando atrás da tela de vitória
+    if (player.isActive() || gameOver) portal.update(delta, camera.position);
     requestAnimationFrame(render);
     renderer.render(scene, camera);
 }
