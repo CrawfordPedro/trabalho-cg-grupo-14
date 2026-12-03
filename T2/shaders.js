@@ -56,7 +56,7 @@ export function createSceneShaders(scene) {
     scene.add(sky);
 
     const water = new THREE.Mesh(
-        new THREE.CircleGeometry(310, 48),
+        new THREE.PlaneGeometry(400, 600, 32, 48),
         new THREE.ShaderMaterial({
             side: THREE.DoubleSide,
             transparent: true,
@@ -87,7 +87,7 @@ export function createSceneShaders(scene) {
         })
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 0.80;
+    water.position.y = 6.5;
     water.name = 'AnimatedCastleWater';
     water.userData.noShadows = true;
     scene.add(water);
