@@ -612,14 +612,16 @@ export function createPlayer({
     let gameOver = false;
 
     // Clique na tela de instruções: despausa o jogo e captura o mouse
-    instructions.addEventListener('click', function () {
+    function startControls() {
         if (gameOver) return;
         gamePaused = false;
         blocker.style.display = 'none';
         renderer.domElement.style.cursor = cameraMode === 'orbit' ? 'none' : 'auto';
         document.body.style.cursor = cameraMode === 'orbit' ? 'none' : 'auto';
         controls.lock();
-    }, false);
+    }
+
+    instructions.addEventListener('click', startControls, false);
 
     // Esc: pausa o jogo, para o movimento e mostra a tela de instruções
     window.addEventListener('keydown', (event) => {
@@ -844,5 +846,5 @@ export function createPlayer({
         if (controls.isLocked) controls.unlock();
     }
 
-    return { update, isActive, isShieldActive, endGame };
+    return { update, isActive, isShieldActive, endGame, startControls };
 }

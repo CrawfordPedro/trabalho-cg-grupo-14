@@ -13,6 +13,54 @@ import { createPlayerHealth, showEndScreen, formatTime } from './hud.js';
 import { createPortal } from './portal.js';
 import { createEnvironment } from './environment.js';
 
+const loadingScreen = document.getElementById('loading-screen');
+const loadingStatus = document.getElementById('loading-status');
+const loadingProgress = document.getElementById('loading-progress');
+const loadingCount = document.getElementById('loading-count');
+const loadingError = document.getElementById('loading-error');
+const startButton = document.getElementById('start-button');
+const loadingManager = THREE.DefaultLoadingManager;
+let assetsReady = false;
+let sceneReady = false;
+let loadingFailed = false;
+let hasStarted = false;
+
+function updateStartAvailability() {
+    if (!assetsReady || !sceneReady || loadingFailed || hasStarted) return;
+    startButton.disabled = false;
+    startButton.textContent = 'START';
+}
+
+loadingManager.onStart = (_url, loaded, total) => {
+    if (hasStarted) return;
+    loadingStatus.textContent = `Carregando recursos (${loaded}/${total})...`;
+};
+loadingManager.onProgress = (url, loaded, total) => {
+    if (hasStarted) return;
+    const percent = Math.round((loaded / total) * 100);
+    loadingProgress.value = percent;
+    loadingCount.textContent = `${percent}% - ${loaded}/${total} recursos`;
+    loadingStatus.textContent = `Carregando ${url.split('/').pop()}...`;
+};
+loadingManager.onError = (url) => {
+    loadingFailed = true;
+    console.error(`Falha ao carregar recurso: ${url}`);
+    if (hasStarted) return;
+    loadingStatus.textContent = 'Não foi possível carregar todos os recursos.';
+    loadingError.textContent = `Falha ao carregar: ${url}. Verifique a conexão e atualize a página.`;
+    loadingError.hidden = false;
+    startButton.disabled = true;
+    startButton.textContent = 'ERRO NO CARREGAMENTO';
+};
+loadingManager.onLoad = () => {
+    assetsReady = true;
+    if (hasStarted || loadingFailed) return;
+    loadingProgress.value = 100;
+    loadingCount.textContent = '100% - recursos carregados';
+    loadingStatus.textContent = 'Tudo pronto. Entre no castelo.';
+    updateStartAvailability();
+};
+
 const scene = new THREE.Scene();
 const renderer = initRenderer();
 
@@ -174,6 +222,17 @@ const portal = createPortal({
     onEnter: () => endGame('victory')
 });
 
+sceneReady = true;
+updateStartAvailability();
+startButton.addEventListener('click', () => {
+    if (!assetsReady || !sceneReady || loadingFailed || hasStarted) return;
+    hasStarted = true;
+    startButton.disabled = true;
+    loadingScreen.classList.add('dismissed');
+    player.startControls();
+    render();
+});
+
 // Termina o jogo: congela o player e mostra a tela de morte ou de vitória com a opção de reiniciar
 function endGame(result) {
     if (gameOver) return;
@@ -204,7 +263,6 @@ function endGame(result) {
 }
 
 const clock = new THREE.Timer();
-render();
 
 // Laço principal: atualiza player, inimigos, projéteis, chaves, pilares e portal, e desenha a cena
 function render() {
