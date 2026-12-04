@@ -32,16 +32,18 @@ export default class Fire extends THREE.Mesh {
       this.fireScale = value;
    }
 
-   update(clock) {
-      clock.update();
-      const time = clock.getElapsed();
+   update(clock, elapsedTime = undefined) {
+      if (elapsedTime === undefined) {
+         clock.update();
+         elapsedTime = clock.getElapsed();
+      }
 
       var invModelMatrix = this.material.uniforms.invModelMatrix.value;
       this.updateMatrixWorld();
       invModelMatrix.copy(this.matrixWorld).invert();
 
-      if (time !== undefined) {
-         this.material.uniforms.time.value = time;
+      if (elapsedTime !== undefined) {
+         this.material.uniforms.time.value = elapsedTime;
       }
 
       this.material.uniforms.invModelMatrix.value = invModelMatrix;

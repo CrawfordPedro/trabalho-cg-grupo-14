@@ -210,6 +210,7 @@ render();
 function render() {
     clock.update();
     const delta = clock.getDelta();
+    castle.updateTorches(clock);
     shaders.update(camera, delta, clock.getElapsed());
     player.update(delta);
     if (player.isActive()) {
