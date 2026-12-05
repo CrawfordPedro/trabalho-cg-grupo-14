@@ -3,7 +3,7 @@ const HIT_DAMAGE_PERCENT = 10;
 const SHIELDED_HIT_DAMAGE_PERCENT = 1;
 
 // Cria a vida do player e a barra de HP da interface; chama onDeath quando a vida chega a zero
-export function createPlayerHealth({ maxHealth = 100, onDeath }) {
+export function createPlayerHealth({ maxHealth = 100, onDeath, onDamage }) {
     const bar = document.getElementById('hp-bar');
     const fill = document.getElementById('hp-fill');
     const lag = document.getElementById('hp-lag');
@@ -50,6 +50,7 @@ export function createPlayerHealth({ maxHealth = 100, onDeath }) {
 
         const percent = shielded ? SHIELDED_HIT_DAMAGE_PERCENT : HIT_DAMAGE_PERCENT;
         health = Math.max(0, health - maxHealth * percent / 100);
+        if (onDamage) onDamage();
         updateBar();
         showFlash(shielded ? 'shielded' : 'normal');
 

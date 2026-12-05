@@ -16,7 +16,7 @@ const keyMaterial = new THREE.MeshPhongMaterial({
     shininess: 60
 });
 
-export function createKeys({ scene, counterElement }) {
+export function createKeys({ scene, counterElement, onCollect }) {
     const keys = [];
     let collected = 0;
     let consumed = 0;
@@ -60,12 +60,18 @@ export function createKeys({ scene, counterElement }) {
             if (horizontalDistance < pickupRadius && verticalDistance < pickupHeight) {
                 scene.remove(key);
                 keys.splice(i, 1);
+                let wasCollected = false;
                 if (allKeysEnabled) {
-                    if (totalKeys === null || consumed + collectedBeforeAllKeys < totalKeys) collectedBeforeAllKeys++;
+                    if (totalKeys === null || consumed + collectedBeforeAllKeys < totalKeys) {
+                        collectedBeforeAllKeys++;
+                        wasCollected = true;
+                    }
                 } else if (totalKeys === null || consumed + collected < totalKeys) {
                     collected++;
+                    wasCollected = true;
                 }
                 updateCounter();
+                if (wasCollected && onCollect) onCollect();
             }
         }
     }

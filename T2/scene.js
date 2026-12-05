@@ -12,6 +12,12 @@ import { createSceneShaders } from './shaders.js';
 import { createPlayerHealth, showEndScreen, formatTime } from './hud.js';
 import { createPortal } from './portal.js';
 import { createEnvironment } from './environment.js';
+import {
+    playBowShotSound,
+    playDamageSound,
+    playXpOrbSound,
+    toggleBackgroundMusic
+} from './soundEffects.js';
 
 const scene = new THREE.Scene();
 const renderer = initRenderer();
@@ -58,7 +64,11 @@ const castle = createCastle(scene);
 // ambiente externo: caminho em volta da água, alameda de árvores e plano base (matriz 3x3)
 const environment = createEnvironment(scene, CASTLE_GROUND_HEIGHT);
 const enemies = [];
-const keys = createKeys({ scene, counterElement: document.getElementById('key-count') });
+const keys = createKeys({
+    scene,
+    counterElement: document.getElementById('key-count'),
+    onCollect: playXpOrbSound
+});
 const player = createPlayer({
     scene,
     renderer,
@@ -73,16 +83,23 @@ const player = createPlayer({
     extraGrounds: environment.grounds,
     extraCollisionObjects: environment.collisionObjects,
     updateDoors: castle.updateDoors,
+    onShoot: playBowShotSound,
     enemies
 });
 
 let gameOver = false;
+
+window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyQ' || event.repeat) return;
+    toggleBackgroundMusic();
+});
 let playTime = 0;
 
 // vida do player e barra de HP; quando zera, o jogo termina com a tela de morte
 const playerHealth = createPlayerHealth({
     maxHealth: 100,
-    onDeath: () => endGame('death')
+    onDeath: () => endGame('death'),
+    onDamage: playDamageSound
 });
 
 // projéteis disparados pelos inimigos; cada acerto tira 10% da vida (1% com o escudo levantado)

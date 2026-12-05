@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {
+    playOctopusAttackSound,
+    playOctopusDeathSound,
+    playOctopusHitSound,
+    playSlimeAttackSound,
+    playSlimeDeathSound,
+    playSlimeHitSound
+} from './soundEffects.js';
 
 const enemySize = new THREE.Vector3(3, 5, 3);
 const enemySpeed = 12;
@@ -57,6 +65,8 @@ function loadModel(url) {
 
 // Cria um inimigo do tipo indicado: modelo, luz, barra de vida, movimento, giro e tiro
 export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPES.red, projectiles, onDeath }) {
+    const isSlime = type.model === ENEMY_TYPES.red.model;
+    const isOctopus = type.model === ENEMY_TYPES.blue.model;
 
     const enemy = new THREE.Group();
     enemy.position.copy(position);
@@ -261,6 +271,8 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         if (!hasLineOfSight(muzzle, aimTarget)) return;
 
         projectiles.spawn(type.projectile, muzzle, aimDirection);
+        if (isSlime) playSlimeAttackSound();
+        else if (isOctopus) playOctopusAttackSound();
         fireCooldown = type.fireInterval;
         shootKick = 1;
     }
@@ -282,6 +294,8 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         if (deathHandled) return;
         deathHandled = true;
 
+        if (isSlime) playSlimeDeathSound();
+        else if (isOctopus) playOctopusDeathSound();
         if (onDeath) onDeath(enemy.position.clone());
         healthBarBackground.visible = false;
         for (const material of modelMaterials) {
@@ -299,7 +313,13 @@ export function createEnemy({ scene, walls, grounds, position, type = ENEMY_TYPE
         health--;
         updateHealthBar();
 
-        if (isDead()) handleDeath();
+        if (isDead()) {
+            handleDeath();
+            return;
+        }
+
+        if (isSlime) playSlimeHitSound();
+        else if (isOctopus) playOctopusHitSound();
     }
 
     // Mata o inimigo na hora, sem precisar zerar a vida com acertos

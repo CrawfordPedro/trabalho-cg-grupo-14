@@ -45,6 +45,7 @@ export function createPlayer({
     extraGrounds = [],
     extraCollisionObjects = [],
     updateDoors,
+    onShoot,
     enemies = []
 }) {
     const movementCollisionObjects = walls.concat(pillarCollisionObjects, extraCollisionObjects);
@@ -322,6 +323,7 @@ export function createPlayer({
         shotDirection.y += 0.02;
 
         createBullet(pontaDaArmaPosition, shotDirection, camera.position);
+        if (onShoot) onShoot();
         shotCooldownRemaining = shotCooldownDuration;
         if (loadedBolt) loadedBolt.visible = false;
     }

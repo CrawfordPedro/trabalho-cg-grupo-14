@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSG } from './vendor/CSGMesh.js';
 import { createGroundPlaneXZ } from './util.js';
 import { createTorches } from './torches.js';
+import { playDoorCloseSound, playDoorOpenSound, playLevelUpSound } from './soundEffects.js';
 
 export const CASTLE_GROUND_HEIGHT = 10;
 
@@ -505,7 +506,13 @@ export function createCastle(scene) {
             const doorPosition = new THREE.Vector3();
             doorSet.doorSet.getWorldPosition(doorPosition);
             const distance = camera.position.distanceTo(doorPosition);
-            doorSet.target = distance < 30 ? THREE.MathUtils.degToRad(85) : 0;
+            const shouldOpen = distance < 30;
+            const isOpen = doorSet.target > 0;
+            if (shouldOpen !== isOpen) {
+                if (shouldOpen) playDoorOpenSound();
+                else playDoorCloseSound();
+            }
+            doorSet.target = shouldOpen ? THREE.MathUtils.degToRad(85) : 0;
         }
     }
 
@@ -759,6 +766,7 @@ export function createCastle(scene) {
 
             pillar.activated = true;
             pillar.orb.visible = true;
+            playLevelUpSound();
         }
 
         // com os 4 pilares ativos, o piso sobe enquanto o player está em cima dele;
