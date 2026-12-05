@@ -68,6 +68,42 @@ function createNoiseTexture(baseColor, variation, repeatX, repeatY, seed) {
     return texture;
 }
 
+export function createTerrainMaterials() {
+    return {
+        grassMaterial: new THREE.MeshLambertMaterial({
+            map: createNoiseTexture('rgb(92, 140, 62)', 0.25, 1, 1, 7)
+        }),
+        pathMaterial: new THREE.MeshLambertMaterial({
+            map: createNoiseTexture('rgb(176, 160, 128)', 0.35, 1, 1, 11)
+        })
+    };
+}
+
+export function applyWorldTextureCoordinates(geometry, position, tile) {
+    const positions = geometry.getAttribute('position');
+    const normals = geometry.getAttribute('normal');
+    const uvs = geometry.getAttribute('uv');
+
+    for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i) + position.x;
+        const y = positions.getY(i) + position.y;
+        const z = positions.getZ(i) + position.z;
+        const normalX = Math.abs(normals.getX(i));
+        const normalY = Math.abs(normals.getY(i));
+        const normalZ = Math.abs(normals.getZ(i));
+
+        if (normalY > normalX && normalY > normalZ) {
+            uvs.setXY(i, x / tile, -z / tile);
+        } else if (normalX > normalZ) {
+            uvs.setXY(i, z / tile, y / tile);
+        } else {
+            uvs.setXY(i, x / tile, y / tile);
+        }
+    }
+
+    uvs.needsUpdate = true;
+}
+
 export function createEnvironment(scene, groundHeight) {
     const root = new THREE.Group();
     root.name = 'environment';
@@ -78,37 +114,25 @@ export function createEnvironment(scene, groundHeight) {
 
     const topY = groundHeight + 0.2; // mesma altura do chão do castelo e do topo da ponte
 
-    const grassMaterial = new THREE.MeshLambertMaterial({
-        map: createNoiseTexture('rgb(92, 140, 62)', 0.25, 1, 1, 7)
-    });
-    const earthMaterial = new THREE.MeshLambertMaterial({ color: 'rgb(105, 88, 64)' });
-    const pathMaterial = new THREE.MeshLambertMaterial({
-        map: createNoiseTexture('rgb(176, 160, 128)', 0.35, 1, 1, 11)
-    });
-
-    // repete a textura proporcionalmente ao tamanho da peça (1 repetição a cada `tile` unidades)
-    function tiledMaterial(material, width, depth, tile) {
-        const clone = material.clone();
-        clone.map = material.map.clone();
-        clone.map.repeat.set(width / tile, depth / tile);
-        clone.map.needsUpdate = true;
-        return clone;
-    }
-
+    const { grassMaterial, pathMaterial } = createTerrainMaterials();
     // ---------- barranco em volta do fosso (célula central) ----------
-    // quatro blocos que vão do nível da água até o nível do gramado; as faces internas
-    // formam as paredes de terra do fosso e o topo é gramado
+    // quatro blocos que vão do nível da água até o nível do gramado, com grama em todas as faces
     function addBank(minX, maxX, minZ, maxZ) {
         const width = maxX - minX;
         const depth = maxZ - minZ;
         const height = topY - WATER_LEVEL;
-        const top = tiledMaterial(grassMaterial, width, depth, 12);
-        // ordem das faces do BoxGeometry: +x, -x, +y, -y, +z, -z
-        const bank = new THREE.Mesh(
-            new THREE.BoxGeometry(width, height, depth),
-            [earthMaterial, earthMaterial, top, earthMaterial, earthMaterial, earthMaterial]
+        const geometry = new THREE.BoxGeometry(width, height, depth);
+        const bankPosition = new THREE.Vector3(
+            (minX + maxX) / 2,
+            WATER_LEVEL + height / 2,
+            (minZ + maxZ) / 2
         );
-        bank.position.set((minX + maxX) / 2, WATER_LEVEL + height / 2, (minZ + maxZ) / 2);
+        applyWorldTextureCoordinates(geometry, bankPosition, 12);
+        const bank = new THREE.Mesh(
+            geometry,
+            grassMaterial
+        );
+        bank.position.copy(bankPosition);
         bank.receiveShadow = true;
         root.add(bank);
         grounds.push(bank);
@@ -123,11 +147,15 @@ export function createEnvironment(scene, groundHeight) {
     function addPath(minX, maxX, minZ, maxZ) {
         const width = maxX - minX;
         const depth = maxZ - minZ;
-        const path = new THREE.Mesh(
-            new THREE.BoxGeometry(width, PATH_THICKNESS, depth),
-            tiledMaterial(pathMaterial, width, depth, 8)
+        const geometry = new THREE.BoxGeometry(width, PATH_THICKNESS, depth);
+        const pathPosition = new THREE.Vector3(
+            (minX + maxX) / 2,
+            topY + PATH_THICKNESS / 2,
+            (minZ + maxZ) / 2
         );
-        path.position.set((minX + maxX) / 2, topY + PATH_THICKNESS / 2, (minZ + maxZ) / 2);
+        applyWorldTextureCoordinates(geometry, pathPosition, 8);
+        const path = new THREE.Mesh(geometry, pathMaterial);
+        path.position.copy(pathPosition);
         path.receiveShadow = true;
         root.add(path);
         grounds.push(path);
@@ -149,14 +177,14 @@ export function createEnvironment(scene, groundHeight) {
     // ---------- plano base: as 8 células externas da matriz 3x3 ----------
     const cellWidth = CELL_HALF_X * 2;
     const cellDepth = CELL_HALF_Z * 2;
-    const cellGeometry = new THREE.PlaneGeometry(cellWidth, cellDepth);
-    cellGeometry.rotateX(-Math.PI / 2);
-    const cellMaterial = tiledMaterial(grassMaterial, cellWidth, cellDepth, 12);
     for (let i = -1; i <= 1; i++) {
         for (let j = -1; j <= 1; j++) {
             if (i === 0 && j === 0) continue; // a célula central é o castelo com a água
-            const cell = new THREE.Mesh(cellGeometry, cellMaterial);
+            const cellGeometry = new THREE.PlaneGeometry(cellWidth, cellDepth);
+            cellGeometry.rotateX(-Math.PI / 2);
+            const cell = new THREE.Mesh(cellGeometry, grassMaterial);
             cell.position.set(i * cellWidth, topY, j * cellDepth);
+            applyWorldTextureCoordinates(cellGeometry, cell.position, 12);
             cell.receiveShadow = true;
             root.add(cell);
             grounds.push(cell);

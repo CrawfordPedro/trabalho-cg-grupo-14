@@ -3,6 +3,7 @@ import { CSG } from './vendor/CSGMesh.js';
 import { createGroundPlaneXZ } from './util.js';
 import { createTorches } from './torches.js';
 import { playDoorCloseSound, playDoorOpenSound, playLevelUpSound } from './soundEffects.js';
+import { applyWorldTextureCoordinates, createTerrainMaterials } from './environment.js';
 
 export const CASTLE_GROUND_HEIGHT = 10;
 
@@ -30,7 +31,7 @@ export function createCastle(scene) {
     //castle materials
     var castleMaterial = new THREE.MeshLambertMaterial({ color: "gray" });
     var castleMaterial2 = new THREE.MeshLambertMaterial({ color: "rgb(177, 174, 174)" });
-    const externalGroundMaterial = new THREE.MeshLambertMaterial({ color: "rgb(46, 125, 50)" });
+    const { grassMaterial: externalGrassMaterial, pathMaterial: externalPathMaterial } = createTerrainMaterials();
     const slitLowerHeight = 10;
     const towerRadius = 25;
     const towerInteriorRadius = 20;
@@ -834,21 +835,43 @@ export function createCastle(scene) {
     castleRoot.add(centralOpeningWall);
     walls.push(centralOpeningWall);
 
-    var externalGroundGeometry = new THREE.BoxGeometry(30, 8, 115);
-    var externalGround = new THREE.Mesh(externalGroundGeometry, externalGroundMaterial);
-    externalGround.position.set(0.0, -CASTLE_GROUND_HEIGHT - 0.1 + 8 / 2, -100 - 115 / 2);
+    const originalExternalGroundHeight = 8;
+    const externalGroundHeight = 12.6;
+    const externalGroundY = -CASTLE_GROUND_HEIGHT - 0.1 + originalExternalGroundHeight / 2;
+    var externalGroundGeometry = new THREE.BoxGeometry(30, externalGroundHeight, 115);
+    var externalGround = new THREE.Mesh(externalGroundGeometry, externalGrassMaterial);
+    externalGround.position.set(0.0, externalGroundY, -100 - 115 / 2);
+    applyWorldTextureCoordinates(
+        externalGroundGeometry,
+        externalGround.position.clone().add(new THREE.Vector3(0, CASTLE_GROUND_HEIGHT, 0)),
+        12
+    );
     castleRoot.add(externalGround);
     walls.push(externalGround);
 
-    var externalGroundGeometry2 = new THREE.CylinderGeometry(35, 35, 8, 8, 1, false, Math.PI / 8);
-    var externalGround2 = new THREE.Mesh(externalGroundGeometry2, externalGroundMaterial);
-    externalGround2.position.set(0.0, -CASTLE_GROUND_HEIGHT - 0.1 + 8 / 2, -100 - 135 - 35 * Math.cos(Math.PI / 8));
+    var externalGroundGeometry2 = new THREE.CylinderGeometry(35, 35, externalGroundHeight, 8, 1, false, Math.PI / 8);
+    var externalGround2 = new THREE.Mesh(externalGroundGeometry2, externalGrassMaterial);
+    const externalGrassEdgeZ = -300;
+    const externalGround2ZRadius = 35 * Math.cos(Math.PI / 8);
+    externalGround2.position.set(0.0, externalGroundY, externalGrassEdgeZ + externalGround2ZRadius);
+    applyWorldTextureCoordinates(
+        externalGroundGeometry2,
+        externalGround2.position.clone().add(new THREE.Vector3(0, CASTLE_GROUND_HEIGHT, 0)),
+        12
+    );
     castleRoot.add(externalGround2);
     walls.push(externalGround2);
 
-    const yellowBridgeGeometry = new THREE.BoxGeometry(20, 2.3, 135 + 70 * Math.cos(Math.PI / 8));
-    const yellowBridge = new THREE.Mesh(yellowBridgeGeometry, new THREE.MeshLambertMaterial({ color: "rgb(255, 255, 0)" }));
-    yellowBridge.position.set(0, 0.2 - 2.3 / 2, -100 - (135 + 70 * Math.cos(Math.PI / 8)) / 2);
+    const yellowBridgeHeight = 2.3;
+    const yellowBridgeLength = 135 + 70 * Math.cos(Math.PI / 8) + 0.5;
+    const yellowBridgeGeometry = new THREE.BoxGeometry(20, yellowBridgeHeight, yellowBridgeLength);
+    const yellowBridge = new THREE.Mesh(yellowBridgeGeometry, externalPathMaterial);
+    yellowBridge.position.set(0, 0.35 - yellowBridgeHeight / 2, -100 - yellowBridgeLength / 2);
+    applyWorldTextureCoordinates(
+        yellowBridgeGeometry,
+        yellowBridge.position.clone().add(new THREE.Vector3(0, CASTLE_GROUND_HEIGHT, 0)),
+        8
+    );
     castleRoot.add(yellowBridge);
 
     const bridgeSideWall = new THREE.Mesh(new THREE.BoxGeometry(5, 30, 30), castleMaterial);
