@@ -54,10 +54,49 @@ export function createCastle(scene) {
         return CSG.fromMesh(lowerOpening).union(CSG.fromMesh(roundedTop));
     }
 
+    function createArchedOpening(centerX, centerZ, width, bottomY, springY, wallDepth) {
+        const cutterDepth = wallDepth + 2;
+        const radius = width / 2;
+        const lowerHeight = springY - bottomY;
+
+        const lowerOpening = new THREE.Mesh(
+            new THREE.BoxGeometry(width, lowerHeight, cutterDepth)
+        );
+        lowerOpening.position.set(centerX, bottomY + lowerHeight / 2, centerZ);
+        lowerOpening.updateMatrix();
+
+        const roundedTop = new THREE.Mesh(
+            new THREE.CylinderGeometry(radius, radius, cutterDepth, 32)
+        );
+        roundedTop.position.set(centerX, springY, centerZ);
+        roundedTop.quaternion
+            .setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+        roundedTop.updateMatrix();
+
+        return CSG.fromMesh(lowerOpening).union(CSG.fromMesh(roundedTop));
+    }
+
     function createMeshWithArchedSlit(mesh, centerX, centerZ, springY) {
         mesh.updateMatrix();
         const slit = createArchedSlit(centerX, centerZ, 0, mesh.geometry.parameters.depth, springY);
         const result = CSG.toMesh(CSG.fromMesh(mesh).subtract(slit), new THREE.Matrix4());
+        result.material = mesh.material;
+        return result;
+    }
+
+    function createMeshWithArchedSlitAndDoorway(mesh, centerX, centerZ, springY, wallDepth) {
+        mesh.updateMatrix();
+        const slit = createArchedSlit(centerX, centerZ, 0, wallDepth, springY);
+        const doorway = createArchedOpening(
+            centerX,
+            centerZ,
+            20,
+            -10.1,
+            20,
+            wallDepth
+        );
+        const openings = slit.union(doorway);
+        const result = CSG.toMesh(CSG.fromMesh(mesh).subtract(openings), new THREE.Matrix4());
         result.material = mesh.material;
         return result;
     }
@@ -339,14 +378,7 @@ export function createCastle(scene) {
     const entranceHeader = new THREE.Mesh(new THREE.BoxGeometry(40, 70, 15), castleMaterial2);
     entranceHeader.position.set(0, 55, -120);
     entranceHeader.updateMatrix();
-    const doorPassageExtension = new THREE.Mesh(new THREE.BoxGeometry(20, entranceHeader.geometry.parameters.height, entranceHeader.geometry.parameters.depth + 0.2));
-    doorPassageExtension.position.copy(entranceHeader.position);
-    doorPassageExtension.updateMatrix();
-    const entranceHeaderCSG = CSG.fromMesh(entranceHeader)
-        .subtract(CSG.fromMesh(doorPassageExtension));
-    const entranceHeaderWithPassage = CSG.toMesh(entranceHeaderCSG, new THREE.Matrix4());
-    entranceHeaderWithPassage.material = castleMaterial2;
-    entrancePieces.push(entranceHeaderWithPassage);
+    entrancePieces.push(entranceHeader);
 
     const entranceRoof = new THREE.Mesh(new THREE.BoxGeometry(70, 30, 25), castleMaterial2);
     entranceRoof.position.set(0, 75, -100);
@@ -357,13 +389,22 @@ export function createCastle(scene) {
         .map(piece => CSG.fromMesh(piece))
         .reduce((union, piece) => union.union(piece));
     const entranceSlit = createArchedSlit(0, -105, 0, 65, 56.5);
-    const entranceStructureCSG = entranceUnion.subtract(entranceSlit);
+    const entranceDoorway = createArchedOpening(0, -105, 20, -10.1, 20, 65);
+    const entranceStructureCSG = entranceUnion
+        .subtract(entranceSlit)
+        .subtract(entranceDoorway);
     const entranceStructure = CSG.toMesh(entranceStructureCSG, new THREE.Matrix4());
     entranceStructure.material = castleMaterial2;
     castleRoot.add(entranceStructure);
     walls.push(entranceStructure);
 
-    const frontStructureWithSlit = createMeshWithArchedSlit(frontStructure, 0, frontStructure.position.z, 56.5);
+    const frontStructureWithSlit = createMeshWithArchedSlitAndDoorway(
+        frontStructure,
+        0,
+        frontStructure.position.z,
+        56.5,
+        frontStructure.geometry.parameters.depth
+    );
     castleRoot.add(frontStructureWithSlit);
     walls.push(frontStructureWithSlit);
     //
@@ -371,43 +412,91 @@ export function createCastle(scene) {
 
     //Doors
 
-    var doorGeometry = new THREE.BoxGeometry(10, 20, 2);
-
     const doorMaterial = new THREE.MeshLambertMaterial({ color: "rgba(217, 66, 6, 0.78)" });
 
     const doorSets = [];
 
-    function createDoorSet(position, rotationY = 0, extendDown = false) {
+    function createArchedDoorHalf(side, width, bottomY, springY, depth) {
+        const shape = new THREE.Shape();
+        const radius = width / 2;
+
+        if (side < 0) {
+            shape.moveTo(0, bottomY);
+            shape.lineTo(radius, bottomY);
+            shape.lineTo(radius, springY);
+            shape.lineTo(radius, springY + radius);
+            shape.absarc(radius, springY, radius, Math.PI / 2, Math.PI, false);
+            shape.closePath();
+        } else {
+            shape.moveTo(-radius, bottomY);
+            shape.lineTo(0, bottomY);
+            shape.lineTo(0, springY);
+            shape.absarc(-radius, springY, radius, 0, Math.PI / 2, false);
+            shape.closePath();
+        }
+
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+            depth,
+            bevelEnabled: false,
+            curveSegments: 16
+        });
+        geometry.translate(0, 0, -depth);
+        return new THREE.Mesh(geometry, doorMaterial);
+    }
+
+    function createDoorSet(position, rotationY = 0, extendDown = false, options = {}) {
+        const {
+            width = 20,
+            lowerHeight = 20,
+            springY = 20,
+            arched = false,
+            opensOutward = false
+        } = options;
         const doorSet = new THREE.Group();
         doorSet.position.copy(position);
         doorSet.rotation.y = rotationY;
 
         const leftHinge = new THREE.Group();
-        leftHinge.position.set(10, 20 / 2, 0);
-
-        const leftDoor = new THREE.Mesh(doorGeometry, doorMaterial);
-        leftDoor.position.set(-10 / 2, 0, -2 / 2);
-        if (extendDown) extendDownToGround(leftDoor);
+        leftHinge.position.set(
+            arched ? -width / 2 : width / 2,
+            arched ? 0 : lowerHeight / 2,
+            0
+        );
+        const leftDoor = arched
+            ? createArchedDoorHalf(-1, width, -10.1, springY, 2)
+            : new THREE.Mesh(new THREE.BoxGeometry(width / 2, lowerHeight, 2), doorMaterial);
+        if (!arched) leftDoor.position.set(-width / 4, 0, -1);
+        if (extendDown && !arched) extendDownToGround(leftDoor);
         leftHinge.add(leftDoor);
 
         const rightHinge = new THREE.Group();
-        rightHinge.position.set(-10, 20 / 2, 0);
-
-        const rightDoor = new THREE.Mesh(doorGeometry, doorMaterial);
-        rightDoor.position.set(10 / 2, 0, -2 / 2);
-        if (extendDown) extendDownToGround(rightDoor);
+        rightHinge.position.set(
+            arched ? width / 2 : -width / 2,
+            arched ? 0 : lowerHeight / 2,
+            0
+        );
+        const rightDoor = arched
+            ? createArchedDoorHalf(1, width, -10.1, springY, 2)
+            : new THREE.Mesh(new THREE.BoxGeometry(width / 2, lowerHeight, 2), doorMaterial);
+        if (!arched) rightDoor.position.set(width / 4, 0, -1);
+        if (extendDown && !arched) extendDownToGround(rightDoor);
         rightHinge.add(rightDoor);
 
         doorSet.add(leftHinge, rightHinge);
         castleRoot.add(doorSet);
         walls.push(doorSet);
 
-        const result = { doorSet, leftHinge, rightHinge, target: 0 };
+        const result = { doorSet, leftHinge, rightHinge, target: 0, opensOutward };
         doorSets.push(result);
         return result;
     }
 
-    createDoorSet(new THREE.Vector3(0, 0, -100), 0, true);
+    createDoorSet(
+        new THREE.Vector3(0, 0, -100),
+        0,
+        true,
+        { width: 20, lowerHeight: 20, springY: 20, arched: true, opensOutward: true }
+    );
 
     function checkDoorDistance(camera, cameraMode) {
         if (cameraMode !== "firstPerson") return;
@@ -425,11 +514,13 @@ export function createCastle(scene) {
         if (cameraMode !== "firstPerson") return;
 
         for (const doorSet of doorSets) {
+            const leftTarget = doorSet.opensOutward ? doorSet.target : -doorSet.target;
+            const rightTarget = -leftTarget;
             doorSet.leftHinge.rotation.y +=
-                (-doorSet.target - doorSet.leftHinge.rotation.y) * 0.1;
+                (leftTarget - doorSet.leftHinge.rotation.y) * 0.1;
 
             doorSet.rightHinge.rotation.y +=
-                (doorSet.target - doorSet.rightHinge.rotation.y) * 0.1;
+                (rightTarget - doorSet.rightHinge.rotation.y) * 0.1;
         }
     }
 
@@ -441,7 +532,13 @@ export function createCastle(scene) {
     var exitStructureGeometry = new THREE.BoxGeometry(39.5, 70, 10);
     var exitStructure = new THREE.Mesh(exitStructureGeometry, castleMaterial2);
     exitStructure.position.set(0.0, exitStructureGeometry.parameters.height / 2 + 20, -82.5);
-    exitStructure = createMeshWithArchedSlit(exitStructure, 0, -82.5, 56.5);
+    exitStructure = createMeshWithArchedSlitAndDoorway(
+        exitStructure,
+        0,
+        -82.5,
+        56.5,
+        exitStructureGeometry.parameters.depth
+    );
     castleRoot.add(exitStructure);
     walls.push(exitStructure);
 
