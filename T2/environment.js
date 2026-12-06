@@ -42,7 +42,7 @@ function createRandom(seed) {
 }
 
 // textura simples de ruído gerada num canvas (grama e cascalho), para não depender de imagens
-function createNoiseTexture(baseColor, variation, repeatX, repeatY, seed) {
+export function createNoiseTexture(baseColor, variation, repeatX, repeatY, seed) {
     const size = 128;
     const canvas = document.createElement('canvas');
     canvas.width = size;
