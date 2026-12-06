@@ -56,7 +56,7 @@ scene.add(dayLight, nightLight, oppositeLight);
 
 const shaders = createSceneShaders(scene);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 2.0, 1200);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1200);
 camera.position.set(-5, 5.2 + CASTLE_GROUND_HEIGHT, -5);
 camera.lookAt(new THREE.Vector3(-5, 5.2 + CASTLE_GROUND_HEIGHT, -4));
 window.addEventListener('resize', () => onWindowResize(camera, renderer), false);
@@ -80,6 +80,7 @@ const player = createPlayer({
     castleGround: castle.castleGround,
     bridge: castle.bridge,
     centralPlatform: castle.centralPlatform,
+    waterSurface: shaders.waterSurface,
     pillarCollisionObjects: castle.pillarCollisionObjects,
     extraGrounds: environment.grounds,
     extraCollisionObjects: environment.collisionObjects,

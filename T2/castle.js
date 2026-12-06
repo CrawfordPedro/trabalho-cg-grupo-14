@@ -1295,8 +1295,8 @@ export function createCastle(scene) {
     applyWorldTextureCoordinates(yellowBridgeGeometry, yellowBridge.position.clone().add(new THREE.Vector3(0, CASTLE_GROUND_HEIGHT, 0)), 8);
     castleRoot.add(yellowBridge);
 
-    const bridgeSideWall = new THREE.Mesh(new THREE.BoxGeometry(5, 30, 30), castleMaterial);
-    bridgeSideWall.position.set(-12.5, -CASTLE_GROUND_HEIGHT - 0.1 + 8 + 30 / 2, -180);
+    const bridgeSideWall = new THREE.Mesh(new THREE.BoxGeometry(4, 30, 30), castleMaterial);
+    bridgeSideWall.position.set(-12, -CASTLE_GROUND_HEIGHT - 0.1 + 8 + 30 / 2, -180);
     castleRoot.add(bridgeSideWall);
     walls.push(bridgeSideWall);
     //

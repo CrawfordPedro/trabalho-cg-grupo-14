@@ -17,7 +17,7 @@ const shieldWalkMultiplier = 0.6;
 const weaponSwapDuration = 0.4;          // tempo total da troca, em segundos
 const shieldProtectionThreshold = 0.75;  // ponto da troca a partir do qual o escudo já protege
 
-// poses das armas em relação à câmera (o plano near da câmera é 2, então tudo fica além disso)
+// poses das armas em relação à câmera (todas ficam além do plano near de 0.5)
 // besta: em uso (no centro, embaixo) e guardada (abaixada, com a ponta para baixo, fora da tela)
 const gunReadyPosition = new THREE.Vector3(0, -0.75, -2);
 const gunReadyRotation = new THREE.Euler(0, 0, 0);
@@ -106,6 +106,7 @@ export function createPlayer({
     castleGround,
     bridge,
     centralPlatform,
+    waterSurface,
     pillarCollisionObjects = [],
     extraGrounds = [],
     extraCollisionObjects = [],
@@ -114,7 +115,7 @@ export function createPlayer({
     enemies = []
 }) {
     const movementCollisionObjects = walls.concat(pillarCollisionObjects, extraCollisionObjects);
-    const groundSurfaces = [plane, castleGround, bridge, centralPlatform, ...extraGrounds].filter(Boolean);
+    const groundSurfaces = [plane, castleGround, bridge, centralPlatform, waterSurface, ...extraGrounds].filter(Boolean);
     const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0).normalize(), 0, playerHeight + maxStepHeight + 0.1);
     let cameraMode = 'firstPerson';
     let orbit;
@@ -744,7 +745,17 @@ export function createPlayer({
     let isGrounded = false;
     let jumpRequested = false;
     let isSprinting = false;
-    const collisionRadius = 1.5;
+    const collisionRadius = 2.2; // mantém as paredes fora do plano near da câmera
+    const movementProbeOffsets = [new THREE.Vector3()];
+    for (let index = 0; index < 16; index++) {
+        const angle = index * Math.PI * 2 / 16;
+        movementProbeOffsets.push(new THREE.Vector3(
+            Math.cos(angle) * collisionRadius,
+            0,
+            Math.sin(angle) * collisionRadius
+        ));
+    }
+    const movementRaycaster = new THREE.Raycaster();
     const walkableSurfaces = [...groundSurfaces, ...ramps, ...walls];
     scene.updateMatrixWorld(true);
     raycaster.ray.origin.copy(camera.position);
@@ -814,6 +825,23 @@ export function createPlayer({
         }
     });
 
+    function getMovementHit(position, movement) {
+        const movementLength = movement.length();
+        const movementDirection = movement.clone().normalize();
+        let nearestHit;
+        movementRaycaster.far = movementLength + 0.1;
+
+        for (const offset of movementProbeOffsets) {
+            movementRaycaster.set(position.clone().add(offset), movementDirection);
+            const hit = movementRaycaster.intersectObjects(movementCollisionObjects, true)[0];
+            if (hit && (!nearestHit || hit.distance < nearestHit.distance)) {
+                nearestHit = hit;
+            }
+        }
+
+        return nearestHit;
+    }
+
     // Move o player em primeira pessoa: andar/correr com colisão nas paredes, pulo e gravidade
     function moveAnimate(delta) {
 
@@ -841,7 +869,7 @@ export function createPlayer({
             if (moveLeft) desiredMove.addScaledVector(right, movementSpeed * delta);
 
             if (desiredMove.lengthSq() > 0) {
-                const wallHit = new THREE.Raycaster(camera.position.clone(), desiredMove.clone().normalize(), 0, collisionRadius + desiredMove.length() + 0.25).intersectObjects(movementCollisionObjects, false)[0];
+                const wallHit = getMovementHit(camera.position, desiredMove);
 
                 if (!wallHit) {
                     camera.position.add(desiredMove);
@@ -853,7 +881,7 @@ export function createPlayer({
                     if (wallTangent.lengthSq() > 0) {
                         const slideDir = wallTangent.dot(desiredMove.clone().setY(0)) >= 0 ? wallTangent : wallTangent.clone().multiplyScalar(-1);
                         const slideVector = slideDir.multiplyScalar(desiredMove.length());
-                        const slideHit = new THREE.Raycaster(camera.position.clone(), slideVector.clone().normalize(), 0, collisionRadius + slideVector.length() + 0.25).intersectObjects(movementCollisionObjects, false)[0];
+                        const slideHit = getMovementHit(camera.position, slideVector);
 
                         if (!slideHit) {
                             camera.position.add(slideVector);

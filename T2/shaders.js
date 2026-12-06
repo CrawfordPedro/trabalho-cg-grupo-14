@@ -143,6 +143,7 @@ export function createSceneShaders(scene) {
     scene.add(water);
 
     return {
+        waterSurface: water,
         setDay(isDay) {
             dayFactor = isDay ? 1 : 0;
         },
