@@ -4,6 +4,7 @@ import { createGroundPlaneXZ } from './util.js';
 import { createTorches } from './torches.js';
 import { playDoorCloseSound, playDoorOpenSound, playLevelUpSound } from './soundEffects.js';
 import { applyWorldTextureCoordinates, createNoiseTexture, createTerrainMaterials } from './environment.js';
+import { ORB_TYPES } from './orbTypes.js';
 
 export const CASTLE_GROUND_HEIGHT = 10;
 
@@ -52,16 +53,17 @@ function createBrickBumpMap() {
     return texture;
 }
 
-function createBrickColorMap() {
+function createBrickColorMap(grainCanvas) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 128;
     const context = canvas.getContext('2d');
     context.fillStyle = 'rgb(195, 195, 195)';
     context.fillRect(0, 0, canvas.width, canvas.height);
+    const grainPattern = context.createPattern(grainCanvas, 'repeat');
 
     forEachBrick(context, canvas, (brickContext, x, y, brickWidth, brickHeight, mortar) => {
-        brickContext.fillStyle = 'rgb(255, 255, 255)';
+        brickContext.fillStyle = grainPattern;
         brickContext.fillRect(x + mortar, y + mortar, brickWidth - mortar * 2, brickHeight - mortar * 2);
     });
 
@@ -74,8 +76,8 @@ function createBrickColorMap() {
 
 function createWoodTexture({ plankCount = 6, baseShade = 145 } = {}) {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 128;
+    canvas.width = 1024;
+    canvas.height = 512;
     const context = canvas.getContext('2d');
     const image = context.createImageData(canvas.width, canvas.height);
     const hasPlankSeams = plankCount > 1;
@@ -109,6 +111,75 @@ function createWoodTexture({ plankCount = 6, baseShade = 145 } = {}) {
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+}
+
+function createPedestalTexture(type, variant) {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    const color = `#${type.color.toString(16).padStart(6, '0')}`;
+    const background = context.createLinearGradient(0, 0, size, size);
+    background.addColorStop(0, '#403b49');
+    background.addColorStop(1, '#1c1924');
+    context.fillStyle = background;
+    context.fillRect(0, 0, size, size);
+
+    context.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    context.lineWidth = 3;
+    context.strokeRect(16, 16, size - 32, size - 32);
+    context.strokeStyle = color;
+    context.lineWidth = 6;
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+    context.beginPath();
+    if (variant === 0) {
+        context.arc(128, 128, 46, 0, Math.PI * 2);
+        context.moveTo(128, 75);
+        context.lineTo(128, 177);
+        context.moveTo(103, 128);
+        context.lineTo(153, 128);
+        context.arc(128, 190, 8, 0, Math.PI * 2);
+    } else if (variant === 1) {
+        context.moveTo(128, 68);
+        context.lineTo(184, 128);
+        context.lineTo(128, 188);
+        context.lineTo(72, 128);
+        context.closePath();
+        context.moveTo(128, 96);
+        context.lineTo(128, 160);
+        context.moveTo(96, 128);
+        context.lineTo(160, 128);
+    } else if (variant === 2) {
+        context.moveTo(128, 65);
+        context.lineTo(183, 166);
+        context.lineTo(73, 166);
+        context.closePath();
+        context.moveTo(128, 104);
+        context.lineTo(128, 166);
+        context.moveTo(101, 140);
+        context.lineTo(155, 140);
+    } else {
+        context.arc(128, 128, 46, 0, Math.PI * 2);
+        context.moveTo(128, 73);
+        context.lineTo(128, 183);
+        context.moveTo(73, 128);
+        context.lineTo(183, 128);
+        context.moveTo(91, 91);
+        context.lineTo(165, 165);
+        context.moveTo(165, 91);
+        context.lineTo(91, 165);
+    }
+    context.stroke();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
     return texture;
 }
 
@@ -341,7 +412,8 @@ export function createCastle(scene) {
 
     //castle materials
     const brickBumpMap = createBrickBumpMap();
-    const brickColorMap = createBrickColorMap();
+    const brickGrainCanvas = createNoiseTexture('rgb(245, 245, 245)', 0.12, 1, 1, 29).image;
+    const brickColorMap = createBrickColorMap(brickGrainCanvas);
     const castleDarkGrainMap = createNoiseTexture('rgb(112, 112, 112)', 0.25, 2, 1, 13);
     const castleLightGrainMap = createNoiseTexture('rgb(177, 174, 174)', 0.25, 2, 1, 19);
     const castleWoodTexture = createWoodTexture();
@@ -995,7 +1067,13 @@ export function createCastle(scene) {
 
     const circularFloorRadius = 14;
     const circularFloorHeight = 0.4;
-    const circularFloor = new THREE.Mesh(new THREE.CylinderGeometry(circularFloorRadius, circularFloorRadius, circularFloorHeight, 48), new THREE.MeshLambertMaterial({ color: "rgb(120, 116, 110)" }));
+    const circularFloorGeometry = new THREE.CylinderGeometry(circularFloorRadius, circularFloorRadius, circularFloorHeight, 48);
+    const circularFloorSideMaterial = new THREE.MeshLambertMaterial({ color: 0x382417 });
+    const circularFloor = new THREE.Mesh(circularFloorGeometry, [
+        circularFloorSideMaterial,
+        castleWoodMaterial,
+        castleWoodMaterial
+    ]);
     circularFloor.position.set(67.5, 0.2 + circularFloorHeight / 2, 0);
     castleRoot.add(circularFloor);
 
@@ -1018,17 +1096,20 @@ export function createCastle(scene) {
     // distância vertical máxima entre o olho do player e o topo do piso para ele contar como "em cima"
     // (folgada para que um pulo durante a subida não faça o piso descer)
     const circularFloorStandHeight = 12;
-    const orbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff2aa, emissive: 0xffa500, emissiveIntensity: 3, roughness: 0.25 });
     const orbGeometry = new THREE.SphereGeometry(0.65, 24, 16);
+    const pedestalPanelGeometry = new THREE.CylinderGeometry(1.56, 1.56, 1.15, 16, 1, true, -0.36, 0.72);
+    const pedestalTraceGeometry = new THREE.BoxGeometry(0.12, 1.15, 0.06);
+    const pedestalTraceRingGeometry = new THREE.TorusGeometry(1.5, 0.04, 8, 32);
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < ORB_TYPES.length; i++) {
+        const type = ORB_TYPES[i];
         const angle = i * Math.PI / 2;
         const x = 67.5 + Math.cos(angle) * pillarDistance;
         const z = Math.sin(angle) * pillarDistance;
         const pillarParts = [
-            new THREE.Mesh(pillarBaseGeometry, castleMaterial),
-            new THREE.Mesh(pillarShaftGeometry, castleMaterial),
-            new THREE.Mesh(pillarCapitalGeometry, castleMaterial)
+            new THREE.Mesh(pillarBaseGeometry, castleTopMaterial),
+            new THREE.Mesh(pillarShaftGeometry, castleTopMaterial),
+            new THREE.Mesh(pillarCapitalGeometry, castleTopMaterial)
         ];
         pillarParts[0].position.set(x, pillarBaseY, z);
         pillarParts[1].position.set(x, pillarShaftY, z);
@@ -1039,6 +1120,55 @@ export function createCastle(scene) {
             walls.push(pillarPart);
         }
 
+        const panelTexture = createPedestalTexture(type, i);
+        const panelFaceMaterial = new THREE.MeshStandardMaterial({
+            map: panelTexture,
+            emissive: type.emissive,
+            emissiveMap: panelTexture,
+            emissiveIntensity: 0.25,
+            metalness: 0.4,
+            roughness: 0.4,
+            side: THREE.DoubleSide
+        });
+        for (const side of [-1, 1]) {
+            const panel = new THREE.Mesh(pedestalPanelGeometry, panelFaceMaterial);
+            const outwardX = Math.cos(angle) * side;
+            const outwardZ = Math.sin(angle) * side;
+            panel.position.set(x, pillarShaftY, z);
+            panel.rotation.y = Math.atan2(outwardX, outwardZ);
+            panel.userData.pedestalKeyType = type.id;
+            castleRoot.add(panel);
+            walls.push(panel);
+        }
+
+        const traceMaterial = new THREE.MeshStandardMaterial({
+            color: 0x37323d,
+            emissive: type.emissive,
+            emissiveIntensity: 0,
+            metalness: 0.4,
+            roughness: 0.35
+        });
+        const traces = new THREE.Group();
+        traces.userData.pedestalKeyType = type.id;
+        for (let traceIndex = 0; traceIndex < 4; traceIndex++) {
+            const traceAngle = angle + Math.PI / 4 + traceIndex * Math.PI / 2;
+            const verticalTrace = new THREE.Mesh(pedestalTraceGeometry, traceMaterial);
+            verticalTrace.position.set(
+                x + Math.sin(traceAngle) * 1.5,
+                pillarShaftY,
+                z + Math.cos(traceAngle) * 1.5
+            );
+            verticalTrace.rotation.y = traceAngle;
+            traces.add(verticalTrace);
+        }
+        for (const heightOffset of [-0.5, 0.5]) {
+            const horizontalTrace = new THREE.Mesh(pedestalTraceRingGeometry, traceMaterial);
+            horizontalTrace.position.set(x, pillarShaftY + heightOffset, z);
+            horizontalTrace.rotation.x = Math.PI / 2;
+            traces.add(horizontalTrace);
+        }
+        castleRoot.add(traces);
+
         const pillarCollision = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 8, 16), new THREE.MeshBasicMaterial());
         pillarCollision.position.set(x, 4, z);
         pillarCollision.visible = false;
@@ -1046,12 +1176,17 @@ export function createCastle(scene) {
         pillarCollisionObjects.push(pillarCollision);
 
         const orb = new THREE.Group();
-        orb.add(new THREE.Mesh(orbGeometry, orbMaterial));
-        orb.add(new THREE.PointLight(0xffb52e, 3, 12));
+        orb.add(new THREE.Mesh(orbGeometry, new THREE.MeshStandardMaterial({
+            color: type.color,
+            emissive: type.emissive,
+            emissiveIntensity: 3,
+            roughness: 0.25
+        })));
+        orb.add(new THREE.PointLight(type.color, 3, 12));
         orb.position.set(x, 0.2 + circularFloorHeight + pillarBaseHeight + pillarShaftHeight + pillarCapitalHeight + 0.7, z);
         orb.visible = false;
         castleRoot.add(orb);
-        pillarStates.push({ x, z, orb, activated: false });
+        pillarStates.push({ x, z, orb, traceMaterial, keyType: type.id, keyColor: type.color, activated: false });
     }
 
     function updatePillars(playerPosition, consumeKeys, delta) {
@@ -1061,10 +1196,12 @@ export function createCastle(scene) {
 
             const dx = playerPosition.x - pillar.x;
             const dz = playerPosition.z - pillar.z;
-            if (dx * dx + dz * dz > activationRadiusSquared || !consumeKeys(1)) continue;
+            if (dx * dx + dz * dz > activationRadiusSquared || !consumeKeys(pillar.keyType)) continue;
 
             pillar.activated = true;
             pillar.orb.visible = true;
+            pillar.traceMaterial.color.setHex(pillar.keyColor);
+            pillar.traceMaterial.emissiveIntensity = 1.8;
             playLevelUpSound();
         }
 

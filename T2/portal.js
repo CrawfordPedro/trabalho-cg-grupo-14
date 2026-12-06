@@ -48,6 +48,52 @@ function createSwirlTexture() {
     return texture;
 }
 
+function createRingTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, '#48277a');
+    gradient.addColorStop(0.5, '#b36aff');
+    gradient.addColorStop(1, '#35165f');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    context.strokeStyle = 'rgba(230, 198, 255, 0.75)';
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(0, 12);
+    context.lineTo(canvas.width, 12);
+    context.moveTo(0, canvas.height - 12);
+    context.lineTo(canvas.width, canvas.height - 12);
+    context.stroke();
+
+    for (let segment = 0; segment < 16; segment++) {
+        const x = (segment + 0.5) * canvas.width / 16;
+        const centerY = canvas.height / 2;
+        context.strokeStyle = segment % 2 === 0 ? '#b9ffff' : '#ffe1ff';
+        context.lineWidth = 4;
+        context.lineJoin = 'round';
+        context.beginPath();
+        context.moveTo(x, centerY - 24);
+        context.lineTo(x + 13, centerY);
+        context.lineTo(x, centerY + 24);
+        context.lineTo(x - 13, centerY);
+        context.closePath();
+        context.stroke();
+        context.beginPath();
+        context.arc(x, centerY, 5, 0, Math.PI * 2);
+        context.fillStyle = '#ffffff';
+        context.fill();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+}
+
 // Cria o portal (invisível até o piso central terminar de subir) e devolve a função que o atualiza
 export function createPortal({ scene, platform, isOpenable, onEnter, facingY = Math.PI / 2 }) {
     const portal = new THREE.Group();
@@ -56,10 +102,12 @@ export function createPortal({ scene, platform, isOpenable, onEnter, facingY = M
     scene.add(portal);
 
     // anel de pedra mágica com brilho próprio
+    const ringTexture = createRingTexture();
     const ring = new THREE.Mesh(
         new THREE.TorusGeometry(ringRadius, ringTube, 16, 64),
         new THREE.MeshStandardMaterial({
-            color: 0x2a1f3d,
+            map: ringTexture,
+            emissiveMap: ringTexture,
             emissive: 0x9b4dff,
             emissiveIntensity: 1.6,
             metalness: 0.6,

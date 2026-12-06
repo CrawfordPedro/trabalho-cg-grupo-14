@@ -12,6 +12,7 @@ import { createSceneShaders } from './shaders.js';
 import { createPlayerHealth, showEndScreen, formatTime } from './hud.js';
 import { createPortal } from './portal.js';
 import { createEnvironment } from './environment.js';
+import { ORB_TYPES } from './orbTypes.js';
 import {
     playBowShotSound,
     playDamageSound,
@@ -110,10 +111,10 @@ const enemyProjectiles = createProjectileManager({
 });
 
 const enemySpawns = [
-    { x: -70, y: 60, z: 96, type: ENEMY_TYPES.red, defeated: false },
-    { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue, defeated: false },
-    { x: 67.5, y: 0, z: 50, type: ENEMY_TYPES.red, defeated: false },
-    { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue, defeated: false },
+    { x: -70, y: 60, z: 96, type: ENEMY_TYPES.red, keyType: ORB_TYPES[0].id, defeated: false },
+    { x: -62, y: 0, z: 50, type: ENEMY_TYPES.blue, keyType: ORB_TYPES[1].id, defeated: false },
+    { x: 67.5, y: 0, z: 50, type: ENEMY_TYPES.red, keyType: ORB_TYPES[2].id, defeated: false },
+    { x: 0, y: 0, z: -140, type: ENEMY_TYPES.blue, keyType: ORB_TYPES[3].id, defeated: false },
 ];
 
 // Tecla K: dá (ou tira) todas as chaves de uma vez, para testes
@@ -137,7 +138,7 @@ function spawnEnemies() {
             projectiles: enemyProjectiles,
             onDeath: (position) => {
                 spawn.defeated = true;
-                keys.spawn(position);
+                keys.spawn(position, spawn.keyType);
             }
         }));
     }
