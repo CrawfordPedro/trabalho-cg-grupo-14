@@ -4,16 +4,12 @@ import Fire from '../libs/util/shaders/fire.js';
 const FIRE_TEXTURE_PATH = '../assets/textures/fire.png';
 
 export function createTorches(parent, placements) {
-    const fireTexture = new THREE.TextureLoader().load(
-        FIRE_TEXTURE_PATH,
-        undefined,
-        undefined,
-        (error) => console.error('Failed to load the torch fire texture:', error)
-    );
-    const woodMaterial = new THREE.MeshStandardMaterial({
-        color: 0x4b2d19,
-        roughness: 0.9
+
+    const fireTexture = new THREE.TextureLoader().load(FIRE_TEXTURE_PATH);
+
+    const woodMaterial = new THREE.MeshStandardMaterial({color: 0x4b2d19,roughness: 0.9
     });
+    
     const ironMaterial = new THREE.MeshStandardMaterial({
         color: 0x4b4945,
         metalness: 0.65,
@@ -31,6 +27,32 @@ export function createTorches(parent, placements) {
             placement.y !== undefined ? placement.y : 0.2,
             placement.z
         );
+        torch.rotation.y = placement.rotationY || 0;
+        torch.scale.setScalar(placement.wallMounted && !placement.pillarMounted ? 1.85 : 1);
+        if (placement.wallMounted && !placement.pillarMounted) {
+            torch.position.add(
+                new THREE.Vector3(0, 0, placement.towerMounted ? 0.35 : 0.2).applyAxisAngle(
+                    new THREE.Vector3(0, 1, 0),
+                    torch.rotation.y
+                )
+            );
+        }
+
+        if (placement.wallMounted) {
+            const wallMount = new THREE.Mesh(
+                new THREE.BoxGeometry(0.8, 0.8, 0.12),
+                ironMaterial
+            );
+            wallMount.position.set(0, 0.55, placement.towerMounted ? -0.19 : -0.12);
+            torch.add(wallMount);
+
+            const bracket = new THREE.Mesh(
+                new THREE.BoxGeometry(0.12, 0.12, placement.towerMounted ? 0.2 : 0.7),
+                ironMaterial
+            );
+            bracket.position.set(0, 0.55, placement.towerMounted ? -0.1 : -0.32);
+            torch.add(bracket);
+        }
 
         const shaft = new THREE.Mesh(shaftGeometry, woodMaterial);
         shaft.position.y = 0.6;
@@ -61,7 +83,7 @@ export function createTorches(parent, placements) {
         torch.add(fire);
         fires.push(fire);
 
-        const light = new THREE.PointLight(0xff8a35, 2.8, 36, 2);
+        const light = new THREE.PointLight(0xff8a35, 6.5, 48, 2);
         light.position.y = 1.5;
         torch.add(light);
 

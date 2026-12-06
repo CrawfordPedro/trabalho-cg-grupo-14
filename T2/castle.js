@@ -765,21 +765,36 @@ export function createCastle(scene) {
 
     castleRoot.position.y = CASTLE_GROUND_HEIGHT;
     const torchPlacements = [
-        { x: -8, y: 0.2, z: -120, flameScale: { x: 0.72, y: 2.2, z: 0.72 } },
-        { x: 8, y: 0.2, z: -120, flameScale: { x: 0.72, y: 2.2, z: 0.72 } },
-        { x: -55, y: 0.2, z: -45, flameScale: { x: 0.62, y: 1.8, z: 0.62 } },
-        { x: -55, y: 0.2, z: 45, flameScale: { x: 0.62, y: 1.8, z: 0.62 } },
-        { x: 55, y: 0.2, z: -45, flameScale: { x: 0.62, y: 1.8, z: 0.62 } },
-        { x: 55, y: 0.2, z: 45, flameScale: { x: 0.62, y: 1.8, z: 0.62 } }
+        { x: -17.5, y: 18, z: -127.5, rotationY: Math.PI, wallMounted: true, flameScale: { x: 0.72, y: 2.2, z: 0.72 } },
+        { x: 17.5, y: 18, z: -127.5, rotationY: Math.PI, wallMounted: true, flameScale: { x: 0.72, y: 2.2, z: 0.72 } },
+        { x: -55, y: 18, z: 92.5, rotationY: Math.PI, wallMounted: true, flameScale: { x: 0.62, y: 1.8, z: 0.62 } },
+        { x: 55, y: 18, z: 92.5, rotationY: Math.PI, wallMounted: true, flameScale: { x: 0.62, y: 1.8, z: 0.62 } },
+        { x: -92.5, y: 18, z: -45, rotationY: Math.PI / 2, wallMounted: true, flameScale: { x: 0.62, y: 1.8, z: 0.62 } },
+        { x: 92.5, y: 18, z: 45, rotationY: -Math.PI / 2, wallMounted: true, flameScale: { x: 0.62, y: 1.8, z: 0.62 } }
     ];
 
-    for (const towerX of [-100, 100]) {
-        for (const towerZ of [-100, 100]) {
+    const towerTorchAnchors = [
+        { x: 100, z: 100, rotationY: 0 },
+        { x: -100, z: 100, rotationY: -Math.PI / 2 },
+        { x: 100, z: -100, rotationY: Math.PI / 2 },
+        { x: -100, z: -100, rotationY: Math.PI }
+    ];
+    const towerTorchOffset = 10 * Math.sqrt(3);
+    for (const tower of towerTorchAnchors) {
+        for (const torchAnchor of [
+            { x: -10, z: towerTorchOffset, rotationY: 5 * Math.PI / 6 },
+            { x: towerTorchOffset, z: -10, rotationY: -Math.PI / 3 }
+        ]) {
+            const cos = Math.cos(tower.rotationY);
+            const sin = Math.sin(tower.rotationY);
             torchPlacements.push({
-                x: towerX - Math.sign(towerX) * 12,
-                y: 0.2,
-                z: towerZ - Math.sign(towerZ) * 12,
-                flameScale: { x: 0.58, y: 1.6, z: 0.58 }
+                x: tower.x + cos * torchAnchor.x + sin * torchAnchor.z,
+                y: 71,
+                z: tower.z - sin * torchAnchor.x + cos * torchAnchor.z,
+                rotationY: tower.rotationY + torchAnchor.rotationY,
+                wallMounted: true,
+                towerMounted: true,
+                flameScale: { x: 0.62, y: 1.8, z: 0.62 }
             });
         }
     }
@@ -787,9 +802,12 @@ export function createCastle(scene) {
     for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2;
         torchPlacements.push({
-            x: 67.5 + Math.cos(angle) * 23.5,
-            y: 0.2,
-            z: Math.sin(angle) * 23.5,
+            x: 67.5 + Math.cos(angle) * 19.2,
+            y: 2.8,
+            z: Math.sin(angle) * 19.2,
+            rotationY: Math.PI / 2 - angle,
+            wallMounted: true,
+            pillarMounted: true,
             flameScale: { x: 0.52, y: 1.4, z: 0.52 }
         });
     }
