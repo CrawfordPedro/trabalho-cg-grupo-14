@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { CASTLE_GROUND_HEIGHT } from './castle.js';
+import { CASTLE_GROUND_HEIGHT, createWoodTexture } from './castle.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
 const playerHeight = 5;
@@ -29,6 +29,71 @@ const shieldLoweredPosition = new THREE.Vector3(0, -2.9, -2.8);
 const shieldLoweredRotation = new THREE.Euler(0.6, 0, 0);
 const shieldRaisedPosition = new THREE.Vector3(0, -1.05, -2.8);
 const shieldRaisedRotation = new THREE.Euler(0, 0, 0);
+
+function createWeaponWoodTexture() {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+        const lengthPosition = y / size;
+        const warp = 12 * Math.sin(lengthPosition * Math.PI * 6) +
+            4 * Math.sin(lengthPosition * Math.PI * 18);
+        for (let x = 0; x < size; x++) {
+            const grainPosition = x + warp;
+            const broadGrain = 24 * Math.sin(grainPosition * Math.PI * 2 / 80);
+            const mediumGrain = 8 * Math.sin(grainPosition * Math.PI * 2 / 28 + lengthPosition * 3);
+            const fineGrain = 2 * Math.sin(grainPosition * Math.PI * 2 / 10);
+            const shade = 145 + broadGrain + mediumGrain + fineGrain;
+            const pixel = (y * size + x) * 4;
+            image.data[pixel] = shade * 1.15;
+            image.data[pixel + 1] = shade * 0.72;
+            image.data[pixel + 2] = shade * 0.39;
+            image.data[pixel + 3] = 255;
+        }
+    }
+    context.putImageData(image, 0, 0);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+}
+
+function applyCrossbowWoodUVs(geometry) {
+    const positions = geometry.getAttribute('position');
+    const uvs = geometry.getAttribute('uv');
+    if (!positions || !uvs || positions.count % 3 !== 0) return;
+
+    geometry.computeBoundingBox();
+    const centerX = (geometry.boundingBox.min.x + geometry.boundingBox.max.x) / 2;
+    const centerY = (geometry.boundingBox.min.y + geometry.boundingBox.max.y) / 2;
+    const lengthStart = geometry.boundingBox.min.z;
+    for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i) - centerX;
+        const y = positions.getY(i) - centerY;
+        const angle = Math.atan2(y, x);
+        uvs.setXY(i, (angle + Math.PI) / (Math.PI * 2), positions.getZ(i) - lengthStart);
+    }
+
+    for (let i = 0; i < uvs.count; i += 3) {
+        const u0 = uvs.getX(i);
+        const u1 = uvs.getX(i + 1);
+        const u2 = uvs.getX(i + 2);
+        const minU = Math.min(u0, u1, u2);
+        const maxU = Math.max(u0, u1, u2);
+        if (maxU - minU > 0.5) {
+            if (u0 < 0.5) uvs.setX(i, u0 + 1);
+            if (u1 < 0.5) uvs.setX(i + 1, u1 + 1);
+            if (u2 < 0.5) uvs.setX(i + 2, u2 + 1);
+        }
+    }
+    uvs.needsUpdate = true;
+}
 
 // Cria o player: câmera em primeira pessoa/órbita, besta, dardos, escudo, movimento e controles
 export function createPlayer({
@@ -58,6 +123,28 @@ export function createPlayer({
     let gun;
     let pontaDaArma;
     let loadedBolt;
+    const weaponWoodMaterial = new THREE.MeshStandardMaterial({
+        map: createWeaponWoodTexture(),
+        roughness: 0.82,
+        side: THREE.DoubleSide
+    });
+    const crossbowDarkMetalMaterial = new THREE.MeshStandardMaterial({
+        color: 0x4a4a4a,
+        metalness: 0.7,
+        roughness: 0.45,
+        side: THREE.DoubleSide
+    });
+    const crossbowMetalMaterial = new THREE.MeshStandardMaterial({
+        color: 0x92979c,
+        metalness: 0.8,
+        roughness: 0.35,
+        side: THREE.DoubleSide
+    });
+    const crossbowStringMaterial = new THREE.MeshStandardMaterial({
+        color: 0x3b2a1c,
+        roughness: 0.9,
+        side: THREE.DoubleSide
+    });
 
     const boltShaftRadius = 0.025;
     const boltShaftLength = 0.8;
@@ -83,21 +170,19 @@ export function createPlayer({
 
             // Ao terminar de carregar: aplica material, ajusta escala/posição e coloca o dardo no trilho
             function (object) {
-
-                const crossbowMaterial = new THREE.MeshStandardMaterial({
-                    color: 0x795438,
-                    roughness: 0.85,
-                    metalness: 0.1,
-                    side: THREE.DoubleSide
-                });
-
-                // Troca o material de cada parte do modelo pelo material de madeira da besta
+                const materialsByPart = {
+                    body: weaponWoodMaterial,
+                    nut: crossbowDarkMetalMaterial,
+                    trigger: crossbowMetalMaterial,
+                    prod: crossbowMetalMaterial,
+                    bowstring: crossbowStringMaterial,
+                    bolt: crossbowDarkMetalMaterial
+                };
                 object.traverse(function (child) {
-
                     if (child.isMesh) {
-                        child.material = crossbowMaterial;
+                        if (child.name === 'body') applyCrossbowWoodUVs(child.geometry);
+                        child.material = materialsByPart[child.name] ?? weaponWoodMaterial;
                     }
-
                 });
 
                 const box = new THREE.Box3().setFromObject(object);
@@ -238,7 +323,7 @@ export function createPlayer({
         const binding = new THREE.CylinderGeometry(r * 1.08, r * 1.08, bindingLength, 12).rotateX(Math.PI / 2);
         const bindingPositions = [vaneStart - bindingLength / 2, vaneStart + vaneLength + bindingLength / 2];
 
-        const wood = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.7 });
+        const wood = weaponWoodMaterial;
         const steel = new THREE.MeshStandardMaterial({
             color: 0xb8bec4,
             metalness: 0.9,
@@ -393,39 +478,38 @@ export function createPlayer({
     const shieldLoweredQuaternion = new THREE.Quaternion().setFromEuler(shieldLoweredRotation);
     const shieldRaisedQuaternion = new THREE.Quaternion().setFromEuler(shieldRaisedRotation);
 
-    // Desenha num canvas a textura de tábuas de madeira da parte de trás do escudo
-    function createShieldTexture() {
-        const size = 256;
+    function createShieldGripTexture() {
+        const width = 128;
+        const height = 256;
         const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
+        canvas.width = width;
+        canvas.height = height;
         const context = canvas.getContext('2d');
+        const leather = context.createLinearGradient(0, 0, width, 0);
+        leather.addColorStop(0, '#3a2113');
+        leather.addColorStop(0.5, '#684126');
+        leather.addColorStop(1, '#3a2113');
+        context.fillStyle = leather;
+        context.fillRect(0, 0, width, height);
 
-        const plankCount = 6;
-        const plankWidth = size / plankCount;
-        for (let i = 0; i < plankCount; i++) {
-            const shade = 95 + (i % 2) * 14 + Math.floor(Math.random() * 10);
-            context.fillStyle = `rgb(${shade + 25}, ${shade - 15}, ${shade - 55})`;
-            context.fillRect(i * plankWidth, 0, plankWidth, size);
-
-            // veios da madeira
-            context.strokeStyle = 'rgba(40, 20, 5, 0.25)';
-            context.lineWidth = 1;
-            for (let k = 0; k < 5; k++) {
-                const x = i * plankWidth + 4 + Math.random() * (plankWidth - 8);
-                context.beginPath();
-                context.moveTo(x, 0);
-                context.bezierCurveTo(x + 4, size * 0.3, x - 4, size * 0.7, x + 2, size);
-                context.stroke();
-            }
-
-            // fresta escura entre as tábuas
-            context.fillStyle = 'rgba(30, 15, 5, 0.8)';
-            context.fillRect(i * plankWidth, 0, 2, size);
+        for (let y = -height; y < height; y += 28) {
+            context.beginPath();
+            context.moveTo(0, y + 22);
+            context.lineTo(width, y - 22);
+            context.strokeStyle = 'rgba(24, 12, 6, 0.65)';
+            context.lineWidth = 3;
+            context.stroke();
+            context.beginPath();
+            context.moveTo(0, y + 17);
+            context.lineTo(width, y - 27);
+            context.strokeStyle = 'rgba(210, 156, 100, 0.3)';
+            context.lineWidth = 2;
+            context.stroke();
         }
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 8;
         return texture;
     }
 
@@ -441,12 +525,19 @@ export function createPlayer({
         camera.add(shield);
 
         const radius = 0.95;
-        const wood = new THREE.MeshStandardMaterial({ map: createShieldTexture(), roughness: 0.85 });
+        const shieldWoodTexture = createWoodTexture();
+        shieldWoodTexture.center.set(0.5, 0.5);
+        shieldWoodTexture.rotation = Math.PI / 2;
+        const wood = new THREE.MeshStandardMaterial({ map: shieldWoodTexture, roughness: 0.85 });
+        const darkWood = new THREE.MeshStandardMaterial({ color: 0x321d12, roughness: 0.9 });
         const iron = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.85, roughness: 0.35 });
-        const leather = new THREE.MeshStandardMaterial({ color: 0x3d2414, roughness: 0.9 });
+        const leather = new THREE.MeshStandardMaterial({ map: createShieldGripTexture(), roughness: 0.9 });
 
-        // disco de madeira virado para a câmera (+z)
-        const board = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.08, 40), wood);
+        // A face +z fica voltada para o jogador; só ela recebe a textura detalhada de madeira.
+        const board = new THREE.Mesh(
+            new THREE.CylinderGeometry(radius, radius, 0.08, 40),
+            [darkWood, wood, darkWood]
+        );
         board.rotation.x = Math.PI / 2;
         shield.add(board);
 

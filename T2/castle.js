@@ -74,7 +74,7 @@ function createBrickColorMap(grainCanvas) {
     return texture;
 }
 
-function createWoodTexture({ plankCount = 6, baseShade = 145 } = {}) {
+export function createWoodTexture({ plankCount = 6, baseShade = 145 } = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
     canvas.height = 512;
