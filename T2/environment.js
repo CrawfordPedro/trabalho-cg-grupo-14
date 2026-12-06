@@ -274,7 +274,7 @@ function planTrees() {
     // 1) alameda: de cada lado da estrada que sai do castelo, uma fileira interna (tipos
     //    alternados) e uma fileira externa de árvores low poly, intercalada com a interna
     const avenueStart = -WATER_HALF_Z - RING_INNER_OFFSET - RING_WIDTH - 14;
-    const avenueSpacing = 18;
+    const avenueSpacing = 30;
     let index = 0;
     for (let z = avenueStart; z > -WORLD_HALF_Z + 20; z -= avenueSpacing) {
         for (const side of [-1, 1]) {
@@ -282,8 +282,9 @@ function planTrees() {
             const type = (index + (side > 0 ? 1 : 0)) % 2 === 0 ? 'animated' : 'lowPoly';
             add(type, x, z + (random() - 0.5) * 4, type === 'animated' ? 32 + random() * 8 : 26 + random() * 6);
 
+            // fileira externa só a cada 2 linhas, para reduzir o número de árvores
             const outerZ = z - avenueSpacing / 2;
-            if (outerZ > -WORLD_HALF_Z + 20) {
+            if (index % 2 === 0 && outerZ > -WORLD_HALF_Z + 20) {
                 add('lowPoly', side * (APPROACH_HALF_WIDTH + 24 + random() * 4), outerZ + (random() - 0.5) * 4, 24 + random() * 8);
             }
         }
@@ -292,12 +293,12 @@ function planTrees() {
 
     // 2) gramado em volta do caminho da água: árvores espalhadas na célula central,
     //    ao longo de todo o contorno do caminho
-    scatter(280, 7, 14, CELL_HALF_X, CELL_HALF_Z, () => true, 0.4, false);
+    scatter(120, 7, 18, CELL_HALF_X, CELL_HALF_Z, () => true, 0.25, false);
 
     // 3) bosques nas 8 células externas (plano base), mais densos longe do castelo
     //    (quase só low poly, que é leve; a animada tem ~6 mil triângulos. Aqui as árvores não
     //    projetam sombra, para aliviar o desempenho)
-    scatter(800, 6, 19, WORLD_HALF_X, WORLD_HALF_Z, (x, z) => {
+    scatter(300, 6, 30, WORLD_HALF_X, WORLD_HALF_Z, (x, z) => {
         if (Math.abs(x) < CELL_HALF_X && Math.abs(z) < CELL_HALF_Z) return false;
         // deixa uma clareira gramada logo depois da célula central
         const distance = Math.max(Math.abs(x) - CELL_HALF_X, Math.abs(z) - CELL_HALF_Z);
