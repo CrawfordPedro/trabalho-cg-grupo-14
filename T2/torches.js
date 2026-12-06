@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import Fire from '../libs/util/shaders/fire.js';
+import Fire from './libs/util/shaders/fire.js';
 
-const FIRE_TEXTURE_PATH = '../assets/textures/fire.png';
+const FIRE_TEXTURE_PATH = './assets/textures/fire.png';
 
 export function createTorches(parent, placements) {
 
